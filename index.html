@@ -1,0 +1,1795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bygrace Electronics Shop - Sales POS & Inventory System</title>
+    <!-- Stylesheets -->
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="css/print.css">
+</head>
+<body>
+
+    <div id="app-container">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="brand-section">
+                <div class="brand-logo-icon">⚡</div>
+                <div class="brand-info">
+                    <h1>Bygrace Electronics</h1>
+                    <span>Point of Sale & Stock</span>
+                </div>
+            </div>
+
+            <nav class="nav-menu">
+                <div class="nav-section-title">Transactions</div>
+                <a class="nav-item active" data-tab="pos">
+                    <span class="nav-icon">🛒</span>
+                    <span>Sales POS</span>
+                </a>
+                <a class="nav-item" data-tab="returns">
+                    <span class="nav-icon">↩️</span>
+                    <span>Customer Returns</span>
+                </a>
+                <a class="nav-item" data-tab="credit">
+                    <span class="nav-icon">👥</span>
+                    <span>Credit Customers</span>
+                </a>
+
+                <div class="nav-section-title">Inventory & Finance</div>
+                <a class="nav-item" data-tab="transfers">
+                    <span class="nav-icon">🚚</span>
+                    <span>Stock Transfers</span>
+                </a>
+                <a class="nav-item" data-tab="stockTaking">
+                    <span class="nav-icon">📦</span>
+                    <span>Stock Taking</span>
+                </a>
+                <a class="nav-item" data-tab="cashbook">
+                    <span class="nav-icon">📖</span>
+                    <span>Cash Book</span>
+                </a>
+                <a class="nav-item" data-tab="reports">
+                    <span class="nav-icon">📊</span>
+                    <span>Daily Sales & Reports</span>
+                </a>
+
+                <div class="nav-section-title" id="nav-admin-section-title">Administration</div>
+                <a class="nav-item" data-tab="employees">
+                    <span class="nav-icon">👔</span>
+                    <span>Employees & Moves</span>
+                </a>
+                <a class="nav-item" data-tab="settings">
+                    <span class="nav-icon">⚙️</span>
+                    <span>Store Settings & Backup</span>
+                </a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="current-user-card">
+                    <div class="user-avatar" id="sidebar-user-avatar">GW</div>
+                    <div class="user-details">
+                        <div class="user-name" id="sidebar-user-name">Grace Wambui</div>
+                        <span class="user-role role-badge-manager" id="sidebar-user-role">Manager</span>
+                    </div>
+                    <button class="btn-switch-user" id="btn-switch-user" title="Switch User / Login">
+                        🔄
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Workspace -->
+        <div class="main-wrapper">
+            <!-- Top Bar -->
+            <header class="top-bar">
+                <div class="page-header-info">
+                    <h2 id="page-header-title">Point of Sale (POS)</h2>
+                    <p id="page-header-desc">Fast electronic sales, carton/packet/piece selling & receipts</p>
+                </div>
+
+                <div class="top-bar-actions">
+                    <div style="display: flex; align-items: center; gap: 0.4rem; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: var(--radius-md); padding: 2px 8px;" title="Employees have access to all shops & stores. Switch working location here.">
+                        <span style="font-size: 0.72rem; font-weight: 700; color: #64748b; text-transform: uppercase;">Working At:</span>
+                        <select id="top-bar-active-location" style="font-size: 0.8rem; height: 30px; border: none; background: transparent; font-weight: 700; color: #1e3a8a; outline: none; cursor: pointer;"></select>
+                    </div>
+                    <div class="quick-metric-pill cash" id="top-bar-cash">
+                        💵 Cash: KES 25,000
+                    </div>
+                    <div class="quick-metric-pill bank" id="top-bar-bank">
+                        🏦 Bank: KES 185,000
+                    </div>
+                    <div class="scanner-badge" title="Press F2 anywhere to focus scanner">
+                        <span>⌨️ F2: Search / Scan</span>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Main Content Area with Tab Panels -->
+            <main class="content-area">
+
+                <!-- TAB 1: SALES POS -->
+                <section class="tab-content active" id="tab-pos">
+                    <div class="pos-layout">
+                        <!-- Left Catalog & Search Panel -->
+                        <div class="pos-catalog-panel">
+                            <div class="pos-search-bar">
+                                <div class="search-input-wrapper">
+                                    <span class="search-icon">🔍</span>
+                                    <input type="text" id="pos-search-input" class="form-control" 
+                                        placeholder="Scan barcode or type item code / name (e.g., BLB-09W, RAD, 13A, 50W)..." autofocus>
+                                </div>
+                            </div>
+
+                            <div class="category-filter-chips" id="pos-category-chips">
+                                <!-- Populated dynamically -->
+                            </div>
+
+                            <div class="pos-items-grid" id="pos-items-grid">
+                                <!-- Items rendered dynamically -->
+                            </div>
+                        </div>
+
+                        <!-- Right Cart & Checkout Panel -->
+                        <div class="pos-cart-panel">
+                            <div class="cart-header">
+                                <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                    <strong style="font-size: 1rem; color: #0f172a;">Current Sale Cart</strong>
+                                    <span class="badge badge-info" id="cart-count-badge">0</span>
+                                </div>
+                                <button class="btn btn-outline btn-sm" onclick="posTerminal.clearCart()">Clear</button>
+                            </div>
+
+                            <div class="cart-controls-strip">
+                                <!-- Customer Select -->
+                                <div class="customer-select-row">
+                                    <select id="pos-customer-select" class="form-control" style="font-size: 0.8rem;">
+                                        <!-- Populated dynamically -->
+                                    </select>
+                                </div>
+
+                                <!-- Pricing Tier Toggle (Wholesale vs Retail) -->
+                                <div class="pricing-tier-switch">
+                                    <button class="pricing-tier-btn retail active" data-tier="retail">
+                                        🛍️ Retail Price
+                                    </button>
+                                    <button class="pricing-tier-btn wholesale" data-tier="wholesale">
+                                        📦 Wholesale Price
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Cart Items List -->
+                            <div class="cart-items-list" id="cart-items-list">
+                                <!-- Cart items rendered dynamically -->
+                            </div>
+
+                            <!-- Cart Footer & Totals -->
+                            <div class="cart-footer">
+                                <div class="summary-row">
+                                    <span>Subtotal:</span>
+                                    <strong id="cart-subtotal">KES 0</strong>
+                                </div>
+                                <div class="summary-row" style="align-items: center;">
+                                    <span>Discount (KES):</span>
+                                    <input type="number" id="pos-discount-input" class="form-control" value="0" min="0" 
+                                        style="width: 85px; padding: 2px 6px; height: 26px; text-align: right; font-size: 0.8rem;">
+                                </div>
+                                <div class="summary-row total">
+                                    <span>GRAND TOTAL:</span>
+                                    <strong id="cart-grand-total">KES 0</strong>
+                                </div>
+
+                                <div class="payment-buttons-grid">
+                                    <button class="btn btn-primary btn-lg" style="grid-column: 1/-1;" onclick="posTerminal.openPaymentModal()">
+                                        💳 Checkout & Pay (F4)
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 2: CUSTOMER RETURNS -->
+                <section class="tab-content" id="tab-returns">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+                        <div>
+                            <h3 style="font-size: 1.2rem; font-weight: 700;">Customer Returns & Refunds</h3>
+                            <p style="font-size: 0.8rem; color: #64748b;">Handle defective or returned electronic items, adjust inventory, and refund cash or bank</p>
+                        </div>
+                        <button class="btn btn-primary" id="btn-new-return">
+                            ➕ Process New Customer Return
+                        </button>
+                    </div>
+
+                    <div class="card">
+                        <div class="table-container">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Return ID / Date</th>
+                                        <th>Item & Code</th>
+                                        <th>Quantity & Unit</th>
+                                        <th>Refund Channel</th>
+                                        <th>Refund Amount</th>
+                                        <th>Reason</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="returns-table-body">
+                                    <!-- Populated dynamically -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 3: CREDIT CUSTOMERS & DEBTORS -->
+                <section class="tab-content" id="tab-credit">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+                        <div>
+                            <h3 style="font-size: 1.2rem; font-weight: 700;">Credit Customers & Debtors</h3>
+                            <p style="font-size: 0.8rem; color: #64748b;">Save customer names, phone, address, saved requested items, print itemized credit invoices & record debt payments</p>
+                        </div>
+                        <div style="display: flex; gap: 0.75rem; align-items: center;">
+                            <div style="background: #fef2f2; border: 1px solid #fecaca; padding: 0.4rem 0.85rem; border-radius: var(--radius-md);">
+                                <span style="font-size: 0.72rem; color: #991b1b; text-transform: uppercase; font-weight: 700;">Total Store Receivables: </span>
+                                <strong id="credit-total-receivables" style="color: #dc2626; font-size: 1rem;">KES 0</strong>
+                            </div>
+                            <button class="btn btn-primary" id="btn-add-customer">
+                                ➕ Add Credit Customer
+                            </button>
+                        </div>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 360px 1fr; gap: 1.25rem; align-items: start;">
+                        <!-- Left: Customers List -->
+                        <div>
+                            <h4 style="font-size: 0.9rem; font-weight: 700; color: #475569; margin-bottom: 0.5rem; text-transform: uppercase;">
+                                Registered Credit Clients
+                            </h4>
+                            <div id="credit-customers-container">
+                                <!-- Populated dynamically -->
+                            </div>
+                        </div>
+
+                        <!-- Right: Selected Customer Profile & Credit Items -->
+                        <div id="credit-customer-detail-panel">
+                            <!-- Populated dynamically -->
+                        </div>
+                    </div>
+
+                    <div class="card" style="margin-top:1.25rem;">
+                        <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap;">
+                            <h4 class="card-title">Saved Customer Items <span class="badge badge-info" id="credit-saved-items-count">0</span></h4>
+                            <div style="display:flex;gap:.5rem;">
+                                <input type="text" id="credit-saved-search" class="form-control" placeholder="Search customer or item..." style="width:220px;">
+                                <select id="credit-saved-status-filter" class="form-control" style="width:200px;">
+                                    <option value="all">All statuses</option>
+                                    <option value="Pending">Pending</option>
+                                    <option value="Reserved">Reserved</option>
+                                    <option value="Ready for Collection">Ready for Collection</option>
+                                    <option value="Supplied (On Credit)">Supplied (On Credit)</option>
+                                    <option value="Cancelled">Cancelled</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="table-container">
+                            <table class="data-table">
+                                <thead><tr><th>Customer</th><th>Saved Item</th><th>Quantity</th><th>Date Saved</th><th>Status</th><th>Amount</th><th>Actions</th></tr></thead>
+                                <tbody id="credit-all-saved-items-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB: STOCK TRANSFERS & MULTI-LOCATION -->
+                <section class="tab-content" id="tab-transfers">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+                        <div>
+                            <h3 style="font-size: 1.2rem; font-weight: 700;">Stock Transfers & Inter-Branch Dispatch</h3>
+                            <p style="font-size: 0.8rem; color: #64748b;">
+                                Move electronic stock between shops & stores. No approval needed. Receiving location physically checks & confirms items.
+                            </p>
+                        </div>
+                        <div style="display: flex; gap: 0.5rem;">
+                            <button class="btn btn-outline" id="btn-add-location">
+                                🏢 Register Shop / Store
+                            </button>
+                            <button class="btn btn-primary" id="btn-create-transfer">
+                                🚚 Create Stock Transfer
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Transfer Metrics -->
+                    <div class="metrics-row">
+                        <div class="metric-card">
+                            <div class="metric-icon blue">🚚</div>
+                            <div class="metric-content">
+                                <span>Total Stock Transfers</span>
+                                <h3 id="trans-total-count">0</h3>
+                            </div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-icon amber">⏳</div>
+                            <div class="metric-content">
+                                <span>Awaiting Physical Receipt</span>
+                                <h3 id="trans-awaiting-count">0</h3>
+                            </div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-icon green">✅</div>
+                            <div class="metric-content">
+                                <span>Completed & Confirmed</span>
+                                <h3 id="trans-completed-count">0</h3>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Transfers History & Filter Tabs -->
+                    <div class="card" style="margin-bottom: 1.5rem;">
+                        <div class="card-header" style="flex-wrap: wrap; gap: 0.75rem;">
+                            <div style="display: flex; gap: 0.4rem;">
+                                <button class="btn btn-outline btn-sm trans-filter-btn active" data-status="all">All Transfers</button>
+                                <button class="btn btn-outline btn-sm trans-filter-btn" data-status="dispatched">⏳ Awaiting Receipt</button>
+                                <button class="btn btn-outline btn-sm trans-filter-btn" data-status="received">✅ Received</button>
+                                <button class="btn btn-outline btn-sm trans-filter-btn" data-status="partially_received">⚠️ With Discrepancy</button>
+                            </div>
+                            <small style="color: #64748b;">Every transfer generates a printable thermal receipt with carton, packet, and piece quantities</small>
+                        </div>
+
+                        <div class="table-container">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Transfer No & Date</th>
+                                        <th>Route (From ➔ To)</th>
+                                        <th>Products & Quantities</th>
+                                        <th>Dispatched / Received By</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="transfers-table-body">
+                                    <!-- Populated dynamically -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Registered Shops & Stores (Locations Overview) -->
+                    <div class="card">
+                        <div class="card-header">
+                            <h4 class="card-title">🏢 Registered ByGrace Shops & Central Stores</h4>
+                            <small style="color: #64748b;">All employees have access across all locations; stock is tracked separately</small>
+                        </div>
+                        <div class="table-container">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Location Code</th>
+                                        <th>Shop / Store Name & Address</th>
+                                        <th>Type</th>
+                                        <th>Phone</th>
+                                        <th>Stock on Hand & Valuation</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="locations-table-body">
+                                    <!-- Populated dynamically -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 4: STOCK TAKING -->
+                <section class="tab-content" id="tab-stockTaking">
+                    <!-- Access Denied Shield for Salesperson -->
+                    <div id="stock-access-denied" class="access-denied-box" style="display: none;">
+                        <div class="access-denied-icon">🔒</div>
+                        <h3 style="font-size: 1.35rem; font-weight: 800; color: #0f172a; margin-bottom: 0.5rem;">Access Restricted: Stock Taking</h3>
+                        <p style="color: #64748b; max-width: 480px; margin-bottom: 1.5rem;">
+                            Sales Persons are strictly restricted from performing physical stock taking, counting inventory, or modifying item stock counts. Only <strong>Supervisors</strong> and <strong>Managers</strong> can access this page.
+                        </p>
+                        <button class="btn btn-primary" onclick="app.showSwitchUserModal()">
+                            🔑 Authorize with Supervisor / Manager PIN
+                        </button>
+                    </div>
+
+                    <div id="stock-taking-content">
+                        <!-- Metrics Row -->
+                        <div class="metrics-row">
+                            <div class="metric-card">
+                                <div class="metric-icon blue">📦</div>
+                                <div class="metric-content">
+                                    <span>Total Catalog Items</span>
+                                    <h3 id="stock-total-items">0</h3>
+                                </div>
+                            </div>
+                            <div class="metric-card">
+                                <div class="metric-icon amber">⚠️</div>
+                                <div class="metric-content">
+                                    <span>Low Stock Items</span>
+                                    <h3 id="stock-low-count">0</h3>
+                                </div>
+                            </div>
+                            <div class="metric-card">
+                                <div class="metric-icon green">💰</div>
+                                <div class="metric-content">
+                                    <span>Estimated Stock Value</span>
+                                    <h3 id="stock-total-valuation">KES 0</h3>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Inventory Table Header Actions -->
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; gap: 1rem;">
+                            <div style="display: flex; gap: 0.75rem; flex: 1;">
+                                <input type="text" id="stock-search-input" class="form-control" placeholder="Search by code, item name, wattage..." style="max-width: 280px;">
+                                <select id="stock-location-filter" class="form-control" style="max-width: 240px;" title="View stock at a specific shop/store or consolidated"></select>
+                                <select id="stock-category-filter" class="form-control" style="max-width: 180px;">
+                                    <!-- Populated dynamically -->
+                                </select>
+                            </div>
+                            <button class="btn btn-primary" id="btn-add-item">
+                                ➕ Add New Electronic Item
+                            </button>
+                        </div>
+
+                        <!-- Inventory Table -->
+                        <div class="card" style="margin-bottom: 1.5rem;">
+                            <div class="card-header">
+                                <h4 class="card-title">Electronic Items Inventory & Packaging Specs</h4>
+                                <small style="color: #64748b;">Tracks cartons (ctn), packets (pkt) & pieces (pcs) with wholesale & retail prices</small>
+                            </div>
+                            <div class="table-container">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Code</th>
+                                            <th>Product Name & Spec</th>
+                                            <th>Packaging (Ctn/Pkt)</th>
+                                            <th>Stock Breakdown</th>
+                                            <th>Piece Price</th>
+                                            <th>Carton Price</th>
+                                            <th>Cost (Pcs)</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="inventory-table-body">
+                                        <!-- Populated dynamically -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Recent Stock Reconciliation Audits -->
+                        <div class="card">
+                            <div class="card-header">
+                                <h4 class="card-title">Recent Physical Stock Taking Audits & Reconciliations</h4>
+                            </div>
+                            <div class="table-container">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Date & Time</th>
+                                            <th>Item</th>
+                                            <th>System Stock</th>
+                                            <th>Counted Stock</th>
+                                            <th>Variance</th>
+                                            <th>Audit Notes</th>
+                                            <th>Audited By</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="stock-audits-table-body">
+                                        <!-- Populated dynamically -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 5: CASH BOOK -->
+                <section class="tab-content" id="tab-cashbook">
+                    <!-- Access Denied Shield -->
+                    <div id="cashbook-access-denied" class="access-denied-box" style="display: none;">
+                        <div class="access-denied-icon">🔒</div>
+                        <h3 style="font-size: 1.35rem; font-weight: 800; color: #0f172a; margin-bottom: 0.5rem;">Access Restricted: Store Cash Book</h3>
+                        <p style="color: #64748b; max-width: 480px; margin-bottom: 1.5rem;">
+                            The store Cash Book and financial drawer records are restricted to <strong>Store Managers / Owners</strong>.
+                        </p>
+                        <button class="btn btn-primary" onclick="app.showSwitchUserModal()">
+                            🔑 Authorize with Manager PIN
+                        </button>
+                    </div>
+
+                    <div id="cashbook-content">
+                        <!-- Balance Cards -->
+                        <div class="metrics-row">
+                            <div class="metric-card" style="border-left: 4px solid #10b981;">
+                                <div class="metric-icon green">💵</div>
+                                <div class="metric-content">
+                                    <span>Cash in Drawer (Petty Cash)</span>
+                                    <h3 id="cb-cash-balance">KES 0</h3>
+                                </div>
+                            </div>
+                            <div class="metric-card" style="border-left: 4px solid #0284c7;">
+                                <div class="metric-icon blue">🏦</div>
+                                <div class="metric-content">
+                                    <span>Bank / M-Pesa Account</span>
+                                    <h3 id="cb-bank-balance">KES 0</h3>
+                                </div>
+                            </div>
+                            <div class="metric-card" style="border-left: 4px solid #8b5cf6;">
+                                <div class="metric-icon purple">💼</div>
+                                <div class="metric-content">
+                                    <span>Total Liquid Balance</span>
+                                    <h3 id="cb-total-balance">KES 0</h3>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Cash Book Controls -->
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                            <div style="display: flex; gap: 0.4rem;">
+                                <button class="btn btn-outline btn-sm cb-filter-btn active" data-filter="today">Today</button>
+                                <button class="btn btn-outline btn-sm cb-filter-btn" data-filter="week">This Week</button>
+                                <button class="btn btn-outline btn-sm cb-filter-btn" data-filter="month">This Month</button>
+                                <button class="btn btn-outline btn-sm cb-filter-btn" data-filter="all">All Time</button>
+                            </div>
+                            <div style="display: flex; gap: 0.5rem;">
+                                <button class="btn btn-outline" id="btn-cash-transfer">
+                                    🔄 Cash ⇄ Bank Transfer
+                                </button>
+                                <button class="btn btn-primary" id="btn-add-expense">
+                                    ➕ Record Shop Expense
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Cash Book Table -->
+                        <div class="card">
+                            <div class="table-container">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Ref / Date</th>
+                                            <th>Direction</th>
+                                            <th>Category & Description</th>
+                                            <th>Account</th>
+                                            <th>Cash Flow</th>
+                                            <th>Bank Flow</th>
+                                            <th>Recorded By</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="cashbook-table-body">
+                                        <!-- Populated dynamically -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 6: DAILY SALES & REPORTS -->
+                <section class="tab-content" id="tab-reports">
+                    <!-- Access Denied Shield -->
+                    <div id="reports-access-denied" class="access-denied-box" style="display: none;">
+                        <div class="access-denied-icon">🔒</div>
+                        <h3 style="font-size: 1.35rem; font-weight: 800; color: #0f172a; margin-bottom: 0.5rem;">Access Restricted: Sales Reports</h3>
+                        <p style="color: #64748b; max-width: 480px; margin-bottom: 1.5rem;">
+                            Daily sales analytics and financial revenue reports can only be viewed by <strong>Supervisors</strong> and <strong>Managers</strong>.
+                        </p>
+                        <button class="btn btn-primary" onclick="app.showSwitchUserModal()">
+                            🔑 Authorize with Supervisor / Manager PIN
+                        </button>
+                    </div>
+
+                    <div id="reports-content">
+                        <!-- Date Selector Strip -->
+                        <div class="card" style="margin-bottom: 1.25rem; padding: 0.85rem 1.25rem;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+                                <div style="display: flex; align-items: center; gap: 0.75rem;">
+                                    <label class="form-label" style="margin: 0; font-weight: 700;">📅 Select Sales Date:</label>
+                                    <input type="date" id="report-date-picker" class="form-control" style="width: 170px;">
+                                    <button class="btn btn-outline btn-sm" id="btn-report-today">Today</button>
+                                    <button class="btn btn-outline btn-sm" id="btn-report-yesterday">Yesterday</button>
+                                </div>
+
+                                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                                    <select id="report-location-filter" class="form-control" style="width: 180px; font-size: 0.8rem;" title="Filter sales by shop/store location"></select>
+                                    <select id="report-cashier-filter" class="form-control" style="width: 150px; font-size: 0.8rem;"></select>
+                                    <select id="report-payment-filter" class="form-control" style="width: 130px; font-size: 0.8rem;">
+                                        <option value="all">All Payments</option>
+                                        <option value="cash">Cash Only</option>
+                                        <option value="bank">Bank / Transfer</option>
+                                        <option value="credit">On Credit</option>
+                                    </select>
+                                    <select id="report-tier-filter" class="form-control" style="width: 120px; font-size: 0.8rem;">
+                                        <option value="all">All Tiers</option>
+                                        <option value="retail">Retail</option>
+                                        <option value="wholesale">Wholesale</option>
+                                    </select>
+                                    <button class="btn btn-secondary btn-sm" id="btn-export-sales-csv">
+                                        📥 Export CSV
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Summary KPI Metrics for Selected Date -->
+                        <div class="metrics-row">
+                            <div class="metric-card">
+                                <div class="metric-icon blue">💰</div>
+                                <div class="metric-content">
+                                    <span>Gross Sales</span>
+                                    <h3 id="rep-gross-sales">KES 0</h3>
+                                </div>
+                            </div>
+                            <div class="metric-card">
+                                <div class="metric-icon green">💵</div>
+                                <div class="metric-content">
+                                    <span>Cash Collections</span>
+                                    <h3 id="rep-cash-sales">KES 0</h3>
+                                </div>
+                            </div>
+                            <div class="metric-card">
+                                <div class="metric-icon blue">🏦</div>
+                                <div class="metric-content">
+                                    <span>Bank / M-Pesa</span>
+                                    <h3 id="rep-bank-sales">KES 0</h3>
+                                </div>
+                            </div>
+                            <div class="metric-card">
+                                <div class="metric-icon amber">👥</div>
+                                <div class="metric-content">
+                                    <span>Credit Sales</span>
+                                    <h3 id="rep-credit-sales">KES 0</h3>
+                                </div>
+                            </div>
+                            <div class="metric-card">
+                                <div class="metric-icon purple">✨</div>
+                                <div class="metric-content">
+                                    <span>Estimated Profit</span>
+                                    <h3 id="rep-profit-estimate">KES 0</h3>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Top Products & Sales Table Grid -->
+                        <div style="display: grid; grid-template-columns: 1fr 340px; gap: 1.25rem;">
+                            <!-- Sales Table -->
+                            <div class="card">
+                                <div class="card-header">
+                                    <h4 class="card-title">Invoices & Sales for Selected Date</h4>
+                                    <span class="badge badge-info" id="rep-tx-count">0</span>
+                                </div>
+                                <div class="table-container">
+                                    <table class="data-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Receipt ID / Time</th>
+                                                <th>Customer & Cashier</th>
+                                                <th>Items Summary</th>
+                                                <th>Tier</th>
+                                                <th>Payment</th>
+                                                <th>Total</th>
+                                                <th>Action</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="reports-table-body">
+                                            <!-- Populated dynamically -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <!-- Top Selling Items Side Card -->
+                            <div class="card">
+                                <div class="card-header">
+                                    <h4 class="card-title">🔥 Top Selling Electronics</h4>
+                                </div>
+                                <div id="reports-top-products">
+                                    <!-- Populated dynamically -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 7: EMPLOYEES & RESTRICTED MOVES -->
+                <section class="tab-content" id="tab-employees">
+                    <div id="employees-access-denied" style="display:none; padding:2rem; background:#fef2f2; border:1px solid #fecaca; border-radius:8px; color:#991b1b; align-items:center; gap:.75rem;">
+                        <span style="font-size:1.6rem;">🔒</span>
+                        <div><strong>Administrator access only.</strong><div style="font-size:.85rem;">Employees &amp; Moves can only be opened by the Administrator.</div></div>
+                    </div>
+                    <div id="employees-content">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+                        <div>
+                            <h3 style="font-size: 1.2rem; font-weight: 700;">Employee Management & Restricted Moves</h3>
+                            <p style="font-size: 0.8rem; color: #64748b;">Add and manage sales persons, supervisors, and managers with specific module restrictions (e.g. Sales person cannot do stock taking)</p>
+                        </div>
+                        <button class="btn btn-primary" id="btn-add-employee">
+                            ➕ Add New Employee
+                        </button>
+                    </div>
+
+                    <div class="card">
+                        <div class="table-container">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Staff Name & Username</th>
+                                        <th>Role</th>
+                                        <th>Phone</th>
+                                        <th>Assigned System Permissions & Restrictions</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="employee-table-body">
+                                    <!-- Populated dynamically -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                </section>
+
+                <!-- TAB 8: SETTINGS & BACKUP -->
+                <section class="tab-content" id="tab-settings">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+                        <!-- Store Profile Settings -->
+                        <div class="card">
+                            <div class="card-header">
+                                <h4 class="card-title">Store & Receipt Configuration</h4>
+                            </div>
+                            <form id="settings-form">
+                                <div class="form-group">
+                                    <label class="form-label">Shop Name</label>
+                                    <input type="text" id="set-shop-name" class="form-control" required>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Store Tagline / Subtitle</label>
+                                    <input type="text" id="set-tagline" class="form-control">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Phone Numbers</label>
+                                    <input type="text" id="set-phone" class="form-control">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Shop Address / Stall Location</label>
+                                    <input type="text" id="set-address" class="form-control">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Currency Symbol</label>
+                                    <input type="text" id="set-currency" class="form-control" style="width: 120px;">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Receipt Footer Terms</label>
+                                    <textarea id="set-footer" class="form-control" rows="3"></textarea>
+                                </div>
+                                <button type="submit" class="btn btn-primary">Save Settings</button>
+                            </form>
+                        </div>
+
+                        <!-- Backup & Database Management -->
+                        <div class="card">
+                            <div class="card-header">
+                                <h4 class="card-title">Data Backup, Export & Restore</h4>
+                            </div>
+                            <p style="font-size: 0.85rem; color: #475569; margin-bottom: 1.25rem;">
+                                All your sales, inventory, credit customers, and cash book records are stored locally. Export a backup daily to a flash drive or safe folder to ensure your records are never lost.
+                            </p>
+
+                            <div style="display: flex; flex-direction: column; gap: 1rem;">
+                                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: var(--radius-md); padding: 1rem;">
+                                    <h5 style="font-size: 0.9rem; font-weight: 700; margin-bottom: 0.25rem;">1. Export Database Backup</h5>
+                                    <p style="font-size: 0.78rem; color: #64748b; margin-bottom: 0.75rem;">Download complete system database as a standalone JSON file.</p>
+                                    <button class="btn btn-secondary btn-sm" id="btn-export-backup">
+                                        💾 Export Database JSON
+                                    </button>
+                                </div>
+
+                                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: var(--radius-md); padding: 1rem;">
+                                    <h5 style="font-size: 0.9rem; font-weight: 700; margin-bottom: 0.25rem;">2. Restore from Backup</h5>
+                                    <p style="font-size: 0.78rem; color: #64748b; margin-bottom: 0.75rem;">Upload a previously exported JSON backup file.</p>
+                                    <input type="file" id="input-import-backup" accept=".json" class="form-control" style="font-size: 0.8rem;">
+                                </div>
+
+                                <div style="background: #fff1f2; border: 1px solid #fecdd3; border-radius: var(--radius-md); padding: 1rem;">
+                                    <h5 style="font-size: 0.9rem; font-weight: 700; color: #9f1239; margin-bottom: 0.25rem;">3. Factory Demo Reset</h5>
+                                    <p style="font-size: 0.78rem; color: #be123c; margin-bottom: 0.75rem;">Reset database to default demo electronic items and accounts.</p>
+                                    <button class="btn btn-danger btn-sm" id="btn-reset-demo">
+                                        ⚠️ Reset to Demo Data
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+            </main>
+        </div>
+    </div>
+
+    <!-- ========================================================
+         MODALS
+         ======================================================== -->
+
+    <!-- CHECKOUT & PAYMENT MODAL -->
+    <div class="modal-overlay" id="payment-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 class="modal-title">Checkout & Payment</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div style="background: #f8fafc; border-radius: var(--radius-md); padding: 1rem; margin-bottom: 1.25rem; text-align: center;">
+                    <div style="font-size: 0.75rem; text-transform: uppercase; color: #64748b; font-weight: 700;">Total Payable</div>
+                    <div style="font-size: 2rem; font-weight: 900; color: #1e3a8a; margin-top: 2px;" id="pay-modal-total">KES 0</div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Customer Name</label>
+                    <input type="text" id="pay-customer-name" class="form-control" value="Walk-in Cash Customer">
+                </div>
+
+                <!-- Payment Method Tabs -->
+                <div class="form-group">
+                    <label class="form-label">Select Payment Method</label>
+                    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4rem;">
+                        <button type="button" class="btn btn-outline btn-sm pay-method-tab active" data-method="cash" onclick="posTerminal.updatePaymentMethodTabs('cash')">
+                            💵 Cash
+                        </button>
+                        <button type="button" class="btn btn-outline btn-sm pay-method-tab" data-method="bank" onclick="posTerminal.updatePaymentMethodTabs('bank')">
+                            🏦 Bank
+                        </button>
+                        <button type="button" class="btn btn-outline btn-sm pay-method-tab" data-method="split" onclick="posTerminal.updatePaymentMethodTabs('split')">
+                            🔀 Split
+                        </button>
+                        <button type="button" class="btn btn-outline btn-sm pay-method-tab" data-method="credit" onclick="posTerminal.updatePaymentMethodTabs('credit')">
+                            📋 Credit
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Cash Group -->
+                <div id="pay-group-cash" class="form-group">
+                    <label class="form-label">Cash Tendered (Amount given by customer)</label>
+                    <input type="number" id="pay-cash-amount" class="form-control" oninput="posTerminal.calculateChange()">
+                </div>
+
+                <!-- Bank Group -->
+                <div id="pay-group-bank" class="form-group" style="display: none;">
+                    <label class="form-label">Bank / Mobile Money Amount</label>
+                    <input type="number" id="pay-bank-amount" class="form-control" oninput="posTerminal.calculateChange()">
+                    <label class="form-label" style="margin-top: 0.5rem;">Bank / M-Pesa Transaction Ref (Optional)</label>
+                    <input type="text" id="pay-bank-ref" class="form-control" placeholder="e.g. KCB-88912 or MPESA-QE712">
+                </div>
+
+                <!-- Credit Group Notice -->
+                <div id="pay-group-credit" class="form-group" style="display: none;">
+                    <div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: var(--radius-sm); padding: 0.75rem; font-size: 0.82rem; color: #92400e;">
+                        ⚠️ This sale will be charged directly to the selected customer's credit balance. Ensure you have selected a registered credit customer.
+                    </div>
+                </div>
+
+                <!-- Change Due -->
+                <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.75rem; background: #f1f5f9; border-radius: var(--radius-sm); margin-top: 1rem;">
+                    <span style="font-weight: 700; font-size: 0.9rem;">Change / Balance Due:</span>
+                    <strong style="font-size: 1.2rem; color: #059669;" id="pay-change-due">KES 0</strong>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline btn-modal-cancel">Cancel</button>
+                <button type="button" class="btn btn-primary btn-lg" onclick="posTerminal.processSale()">
+                    ✅ Complete Sale & Print Receipt
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PRINTABLE RECEIPT MODAL -->
+    <div class="modal-overlay" id="receipt-modal">
+        <div class="modal-card" style="max-width: 420px;">
+            <div class="modal-header">
+                <h3 class="modal-title">Customer Receipt</h3>
+                <button class="modal-close" onclick="posTerminal.closeReceiptModal()">&times;</button>
+            </div>
+            <div class="modal-body" style="background: #f1f5f9;">
+                <div class="receipt-preview-container" id="receipt-preview-content">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+            <div class="modal-footer" style="justify-content: space-between;">
+                <button type="button" class="btn btn-outline" onclick="posTerminal.closeReceiptModal()">Close</button>
+                <button type="button" class="btn btn-primary" onclick="posTerminal.printCurrentReceipt()">
+                    🖨️ Print Receipt
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- EDIT SAVED CREDIT ITEM MODAL -->
+    <div class="modal-overlay" id="credit-edit-saved-modal">
+        <div class="modal-card" style="max-width:460px;">
+            <div class="modal-header">
+                <h3 class="modal-title">Update Saved Item</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <form id="credit-edit-saved-form">
+                <div class="modal-body">
+                    <input type="hidden" id="edit-saved-cust-id">
+                    <input type="hidden" id="edit-saved-idx">
+                    <p style="margin-bottom:.5rem;"><strong id="edit-saved-cust-name"></strong><br><span id="edit-saved-item-name" style="color:#64748b;font-size:.85rem;"></span></p>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem;">
+                        <div class="form-group"><label class="form-label">Unit</label>
+                            <select id="edit-saved-unit" class="form-control"><option value="ctn">Carton</option><option value="pkt">Packet</option><option value="pcs">Pieces</option></select></div>
+                        <div class="form-group"><label class="form-label">Quantity</label>
+                            <input type="number" id="edit-saved-qty" class="form-control" min="1" required></div>
+                        <div class="form-group"><label class="form-label">Unit Price</label>
+                            <input type="number" id="edit-saved-price" class="form-control" min="0" required></div>
+                        <div class="form-group"><label class="form-label">Date Saved</label>
+                            <input type="date" id="edit-saved-date" class="form-control"></div>
+                    </div>
+                    <div class="form-group"><label class="form-label">Status</label>
+                        <select id="edit-saved-status" class="form-control">
+                            <option value="Pending">Pending</option><option value="Reserved">Reserved</option>
+                            <option value="Ready for Collection">Ready for Collection</option>
+                            <option value="Supplied (On Credit)">Supplied (On Credit)</option>
+                            <option value="Cancelled">Cancelled</option>
+                        </select></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline btn-modal-cancel">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- FULL-SCREEN LOGIN -->
+    <div class="modal-overlay login-fullscreen" id="login-modal">
+        <div class="modal-card" style="max-width:420px;width:100%;">
+            <div class="modal-header" style="justify-content:center;flex-direction:column;text-align:center;">
+                <h3 class="modal-title">BYGRACE ELECTRONICS</h3>
+                <div style="font-size:.85rem;color:#64748b;">Staff &amp; Administrator Login</div>
+            </div>
+            <form id="login-form">
+                <div class="modal-body">
+                    <div id="login-lock-reason" style="display:none;background:#fffbeb;border:1px solid #fde68a;padding:.5rem;border-radius:6px;margin-bottom:.75rem;font-size:.85rem;"></div>
+                    <div class="form-group"><label class="form-label">Select your account</label>
+                        <select id="login-user-select" class="form-control" required></select></div>
+                    <div class="form-group"><label class="form-label">Enter Password / PIN</label>
+                        <input type="password" id="login-user-pin" class="form-control" placeholder="" required autocomplete="new-password" value="">
+                        <div id="login-error" style="display:none;color:#b91c1c;font-weight:700;margin-top:.4rem;font-size:.9rem;">Wrong password</div></div>
+                    <small style="color:#64748b;">Only active accounts registered by the administrator appear in the list.</small>
+                </div>
+                <div class="modal-footer"><button type="submit" class="btn btn-primary" style="width:100%;">Login</button></div>
+            </form>
+        </div>
+    </div>
+
+    <!-- SWITCH USER / LOGIN MODAL -->
+    <div class="modal-overlay" id="switch-user-modal">
+        <div class="modal-card" style="max-width: 400px;">
+            <div class="modal-header">
+                <h3 class="modal-title">Switch User / Login</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <form id="switch-user-form">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label class="form-label">Select Employee</label>
+                        <select id="switch-user-select" class="form-control" required></select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Enter Password / PIN</label>
+                        <input type="password" id="switch-user-pin" class="form-control" placeholder="••••" maxlength="6" required autofocus>
+                        
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline btn-modal-cancel">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Login</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ADD/EDIT EMPLOYEE MODAL (RESTRICTED MOVES) -->
+    <div class="modal-overlay" id="employee-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 class="modal-title" id="employee-modal-title">Add New Employee</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <form id="employee-form">
+                <div class="modal-body">
+                    <input type="hidden" id="emp-id">
+                    <div class="form-group">
+                        <label class="form-label">Full Name</label>
+                        <input type="text" id="emp-name" class="form-control" placeholder="e.g. Peter Kamau" required>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                        <div class="form-group">
+                            <label class="form-label">Username</label>
+                            <input type="text" id="emp-username" class="form-control" placeholder="e.g. peter" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Phone Number</label>
+                            <input type="text" id="emp-phone" class="form-control" placeholder="0712345678">
+                        </div>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                        <div class="form-group">
+                            <label class="form-label">System Role & Moves</label>
+                            <select id="emp-role" class="form-control" onchange="employeeManager.updateRoleExplanation()">
+                                <option value="salesperson">Sales Person (Restricted: NO Stock Taking)</option>
+                                <option value="supervisor">Supervisor (Sales, Returns, Stock Taking)</option>
+                                <option value="cashier">Cashier (Sales, Payments, Daily Cash)</option>
+                                <option value="storekeeper">Storekeeper (Stock, Transfers, Receiving)</option>
+                                <option value="manager">Manager / Owner (Full Access)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Login PIN</label>
+                            <input type="password" id="emp-pin" class="form-control" placeholder="4-digit PIN" required>
+                        </div>
+                    </div>
+
+                    <!-- Role Explanation Box -->
+                    <div id="role-explanation-box" style="margin-top: 0.5rem;"></div>
+
+                    <div class="form-group" style="margin-top: 1rem; display: flex; align-items: center; gap: 0.5rem;">
+                        <input type="checkbox" id="emp-active" checked>
+                        <label for="emp-active" class="form-label" style="margin: 0;">Account Active & Allowed to Log In</label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline btn-modal-cancel">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Employee</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ADD/EDIT ITEM MODAL -->
+    <div class="modal-overlay" id="item-modal">
+        <div class="modal-card" style="max-width: 600px;">
+            <div class="modal-header">
+                <h3 class="modal-title" id="item-modal-title">Add Electronic Item</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <form id="item-form">
+                <div class="modal-body">
+                    <input type="hidden" id="item-form-id">
+                    <div class="form-group">
+                        <label class="form-label">Receiving Shop / Store</label>
+                        <select id="restock-destination-location" class="form-control" style="font-weight: 700;"></select>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 140px 1fr; gap: 0.75rem;">
+                        <div class="form-group">
+                            <label class="form-label">Item Code / SKU</label>
+                            <input type="text" id="item-form-code" class="form-control" placeholder="e.g. BLB-18W" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Product Name & Description</label>
+                            <input type="text" id="item-form-name" class="form-control" placeholder="e.g. LED Bulb 18W High Output" required>
+                        </div>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                        <div class="form-group">
+                            <label class="form-label">Category</label>
+                            <select id="item-form-category" class="form-control">
+                                <option value="Bulbs & Globes">Bulbs & Globes</option>
+                                <option value="Radios">Radios</option>
+                                <option value="BT Speakers">BT Speakers</option>
+                                <option value="Switches & Sockets">Switches & Sockets</option>
+                                <option value="Other Items">Other Items</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Wattage / Spec (e.g., 9W, 50W, 13A)</label>
+                            <input type="text" id="item-form-wattage" class="form-control" placeholder="e.g. 18W or -">
+                        </div>
+                    </div>
+
+                    <!-- Packaging Specification -->
+                    <div style="background: #f1f5f9; padding: 0.85rem; border-radius: var(--radius-md); margin-bottom: 1rem;">
+                        <span style="font-size: 0.75rem; font-weight: 700; color: #1e3a8a; text-transform: uppercase;">📦 Packaging Unit Specifications</span>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 0.4rem;">
+                            <div class="form-group" style="margin: 0;">
+                                <label class="form-label">Pieces in 1 Carton (Ctn)</label>
+                                <input type="number" id="item-form-ctn-size" class="form-control" value="100" min="1" required>
+                            </div>
+                            <div class="form-group" style="margin: 0;">
+                                <label class="form-label">Pieces in 1 Packet (Pkt)</label>
+                                <input type="number" id="item-form-pkt-size" class="form-control" value="10" min="1" required>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Pricing -->
+                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem;">
+                        <div class="form-group">
+                            <label class="form-label">Cost Price / Piece</label>
+                            <input type="number" id="item-form-cost" class="form-control" value="0" min="0">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Retail Price / Piece</label>
+                            <input type="number" id="item-form-ret-pcs" class="form-control" value="0" min="0" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Wholesale / Piece</label>
+                            <input type="number" id="item-form-whl-pcs" class="form-control" value="0" min="0" required>
+                        </div>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                        <div class="form-group">
+                            <label class="form-label">Retail Price / Carton (Ctn)</label>
+                            <input type="number" id="item-form-ret-ctn" class="form-control" value="0" min="0" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Wholesale Price / Carton (Ctn)</label>
+                            <input type="number" id="item-form-whl-ctn" class="form-control" value="0" min="0" required>
+                        </div>
+                    </div>
+
+                    <!-- Stock & Alerts -->
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                        <div class="form-group">
+                            <label class="form-label">Initial Stock Count (in Pieces)</label>
+                            <input type="number" id="item-form-stock" class="form-control" value="100" min="0" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Low Stock Alert Level (Pieces)</label>
+                            <input type="number" id="item-form-alert" class="form-control" value="20" min="1" required>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline btn-modal-cancel">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Electronic Item</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- STOCK RECONCILIATION / PHYSICAL COUNT MODAL -->
+    <div class="modal-overlay" id="reconcile-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 class="modal-title">Physical Stock Taking Count & Reconciliation</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <form id="reconcile-form">
+                <div class="modal-body">
+                    <input type="hidden" id="recon-item-id">
+                    <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: var(--radius-md); padding: 0.85rem; margin-bottom: 1rem;">
+                        <h4 style="font-size: 1rem; font-weight: 800; color: #1e3a8a;" id="recon-item-title"></h4>
+                        <div style="display: flex; justify-content: space-between; font-size: 0.8rem; margin-top: 4px;">
+                            <span>System Stock: <strong id="recon-system-pieces"></strong> (<span id="recon-system-breakdown"></span>)</span>
+                            <span>Specs: 1 Ctn = <strong id="recon-ctn-size"></strong> pcs, 1 Pkt = <strong id="recon-pkt-size"></strong> pcs</span>
+                        </div>
+                    </div>
+
+                    <div style="font-weight: 700; font-size: 0.85rem; margin-bottom: 0.5rem;">
+                        Enter Physical Count Found on Shelf / Store:
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem;">
+                        <div class="form-group">
+                            <label class="form-label">Full Cartons (Ctns)</label>
+                            <input type="number" id="recon-counted-ctns" class="form-control" value="0" min="0">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Packets (Pkts)</label>
+                            <input type="number" id="recon-counted-pkts" class="form-control" value="0" min="0">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Loose Pieces (Pcs)</label>
+                            <input type="number" id="recon-counted-pcs" class="form-control" value="0" min="0">
+                        </div>
+                    </div>
+
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: var(--radius-md); padding: 0.85rem; margin-bottom: 1rem;">
+                        <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 4px;">
+                            <span>Total Counted Physical Pieces:</span>
+                            <strong id="recon-total-counted" style="font-size: 1rem;">0 pcs</strong>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; font-size: 0.85rem;">
+                            <span>Audit Variance:</span>
+                            <strong id="recon-variance-result" style="font-size: 1rem;">Exact Match</strong>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Audit Notes / Reason for Variance</label>
+                        <input type="text" id="recon-notes" class="form-control" placeholder="e.g. Monthly stock audit count or damaged goods found">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline btn-modal-cancel">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Reconcile & Update System Stock</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- RESTOCK SHIPMENT MODAL -->
+    <div class="modal-overlay" id="restock-modal">
+        <div class="modal-card" style="max-width: 450px;">
+            <div class="modal-header">
+                <h3 class="modal-title">Restock Electronic Shipment</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <form id="restock-form">
+                <div class="modal-body">
+                    <input type="hidden" id="restock-item-id">
+                    <p style="font-weight: 700; color: #0f172a; margin-bottom: 0.75rem;">
+                        Restocking: <span id="restock-item-name"></span> (<code id="restock-item-code"></code>)
+                    </p>
+
+                    <div class="form-group">
+                        <label class="form-label">Receiving Shop / Store</label>
+                        <select id="restock-destination-location" class="form-control" style="font-weight: 700;"></select>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 140px 1fr; gap: 0.75rem;">
+                        <div class="form-group">
+                            <label class="form-label">Packaging Unit</label>
+                            <select id="restock-unit" class="form-control">
+                                <option value="ctn">Carton (Ctn)</option>
+                                <option value="pkt">Packet (Pkt)</option>
+                                <option value="pcs">Pieces (Pcs)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Quantity Received</label>
+                            <input type="number" id="restock-qty" class="form-control" value="1" min="1" required>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Supplier Name / Delivery Invoice</label>
+                        <input type="text" id="restock-supplier" class="form-control" placeholder="e.g. Master Electronics Imports Ltd">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Notes</label>
+                        <input type="text" id="restock-notes" class="form-control" placeholder="e.g. Batch #902 fresh stock">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline btn-modal-cancel">Cancel</button>
+                    <button type="submit" class="btn btn-secondary">Confirm Restock</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ADD/EDIT CREDIT CUSTOMER MODAL -->
+    <div class="modal-overlay" id="customer-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 class="modal-title" id="customer-modal-title">Add Credit Customer</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <form id="customer-form">
+                <div class="modal-body">
+                    <input type="hidden" id="cust-form-id">
+                    <div class="form-group">
+                        <label class="form-label">Customer / Business Name</label>
+                        <input type="text" id="cust-form-name" class="form-control" placeholder="e.g. Kariuki Electrical Contractors" required>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                        <div class="form-group">
+                            <label class="form-label">Phone Number</label>
+                            <input type="text" id="cust-form-phone" class="form-control" placeholder="0712345678">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Shop / Town Location</label>
+                            <input type="text" id="cust-form-location" class="form-control" placeholder="e.g. Industrial Area">
+                        </div>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                        <div class="form-group">
+                            <label class="form-label">Credit Limit (KES)</label>
+                            <input type="number" id="cust-form-limit" class="form-control" value="50000" min="0">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Opening Balance Owed (KES)</label>
+                            <input type="number" id="cust-form-balance" class="form-control" value="0" min="0">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Terms / Notes</label>
+                        <textarea id="cust-form-notes" class="form-control" rows="2" placeholder="e.g. Wholesale customer. Pays monthly via M-Pesa."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline btn-modal-cancel">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Customer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ADD ITEM TO CREDIT CUSTOMER WISHLIST MODAL -->
+    <div class="modal-overlay" id="credit-add-item-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 class="modal-title">Add Item to Customer Credit List</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <form id="credit-add-item-form">
+                <div class="modal-body">
+                    <input type="hidden" id="credit-item-cust-id">
+                    <div class="form-group">
+                        <label class="form-label">Select Electronic Item</label>
+                        <select id="credit-item-select" class="form-control" required></select>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.75rem;">
+                        <div class="form-group">
+                            <label class="form-label">Unit</label>
+                            <select id="credit-item-unit" class="form-control">
+                                <option value="ctn">Carton (Ctn)</option>
+                                <option value="pkt">Packet (Pkt)</option>
+                                <option value="pcs">Pieces (Pcs)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Pricing Tier</label>
+                            <select id="credit-item-tier" class="form-control">
+                                <option value="wholesale">Wholesale</option>
+                                <option value="retail">Retail</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Quantity</label>
+                            <input type="number" id="credit-item-qty" class="form-control" value="1" min="1" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Unit Price (KES)</label>
+                        <input type="number" id="credit-item-price" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Status</label>
+                        <select id="credit-item-status" class="form-control">
+                            <option value="Pending">Pending</option>
+                            <option value="Reserved">Reserved</option>
+                            <option value="Ready for Collection">Ready for Collection</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline btn-modal-cancel">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save to Customer List</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- DEBT PAYMENT MODAL -->
+    <div class="modal-overlay" id="debt-payment-modal">
+        <div class="modal-card" style="max-width: 450px;">
+            <div class="modal-header">
+                <h3 class="modal-title">Record Debt Settlement Payment</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <form id="debt-payment-form">
+                <div class="modal-body">
+                    <input type="hidden" id="debt-pay-cust-id">
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: var(--radius-md); padding: 0.85rem; margin-bottom: 1rem;">
+                        <div style="font-size: 0.8rem; color: #64748b;">Customer Name:</div>
+                        <div style="font-size: 1.1rem; font-weight: 800; color: #0f172a;" id="debt-pay-cust-name"></div>
+                        <div style="display: flex; justify-content: space-between; margin-top: 4px; font-size: 0.85rem;">
+                            <span>Current Outstanding:</span>
+                            <strong style="color: #dc2626;" id="debt-pay-current-balance">KES 0</strong>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Payment Amount (KES)</label>
+                        <input type="number" id="debt-pay-amount" class="form-control" min="1" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Payment Method</label>
+                        <select id="debt-pay-method" class="form-control">
+                            <option value="cash">💵 Cash into Drawer</option>
+                            <option value="bank">🏦 Bank Transfer / M-Pesa</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Transaction Reference (e.g. M-Pesa Code)</label>
+                        <input type="text" id="debt-pay-ref" class="form-control" placeholder="e.g. MPESA-QK89012">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Payment Notes</label>
+                        <input type="text" id="debt-pay-notes" class="form-control" placeholder="e.g. Partial settlement for invoice #88">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline btn-modal-cancel">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Process Payment & Print Receipt</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- NEW RETURN MODAL -->
+    <div class="modal-overlay" id="return-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 class="modal-title">Process Customer Return & Refund</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <form id="return-form">
+                <div class="modal-body">
+                    <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem;">
+                        <input type="text" id="ret-receipt-lookup" class="form-control" placeholder="Lookup Receipt Number (e.g. REC-2026...)">
+                        <button type="button" class="btn btn-outline btn-sm" id="btn-lookup-receipt">Lookup</button>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Returned Electronic Item</label>
+                        <select id="ret-item-select" class="form-control" required></select>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                        <div class="form-group">
+                            <label class="form-label">Packaging Unit</label>
+                            <select id="ret-unit" class="form-control">
+                                <option value="pcs">Pieces (Pcs)</option>
+                                <option value="pkt">Packet (Pkt)</option>
+                                <option value="ctn">Carton (Ctn)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Quantity Returned</label>
+                            <input type="number" id="ret-qty" class="form-control" value="1" min="1" required>
+                        </div>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                        <div class="form-group">
+                            <label class="form-label">Unit Refund Price (KES)</label>
+                            <input type="number" id="ret-unit-price" class="form-control" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Total Refund (KES)</label>
+                            <input type="number" id="ret-total-refund" class="form-control" required>
+                        </div>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                        <div class="form-group">
+                            <label class="form-label">Customer Name</label>
+                            <input type="text" id="ret-customer-name" class="form-control" placeholder="Customer Name">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Refund Paid Via</label>
+                            <select id="ret-refund-method" class="form-control">
+                                <option value="cash">💵 Cash</option>
+                                <option value="bank">🏦 Bank / M-Pesa</option>
+                                <option value="credit">📋 Deduct from Credit Debt</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Reason for Return</label>
+                        <input type="text" id="ret-reason" class="form-control" placeholder="e.g. Wrong wattage bought or defective unit" required>
+                    </div>
+
+                    <div class="form-group" style="display: flex; align-items: center; gap: 0.5rem; margin-top: 0.5rem;">
+                        <input type="checkbox" id="ret-restock-check" checked>
+                        <label for="ret-restock-check" class="form-label" style="margin: 0;">
+                            Restock item back to inventory shelf (Uncheck if defective / scrapped)
+                        </label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline btn-modal-cancel">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Process Return & Print Slip</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- RECORD EXPENSE MODAL -->
+    <div class="modal-overlay" id="expense-modal">
+        <div class="modal-card" style="max-width: 440px;">
+            <div class="modal-header">
+                <h3 class="modal-title">Record Shop Expense</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <form id="expense-form">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label class="form-label">Expense Category</label>
+                        <select id="exp-category" class="form-control">
+                            <option value="Shop Rent">Shop Rent</option>
+                            <option value="Electricity / Tokens">Electricity / Tokens</option>
+                            <option value="Staff Lunch & Welfare">Staff Lunch & Welfare</option>
+                            <option value="Transport & Cargo">Transport & Cargo</option>
+                            <option value="Packaging Bags / Tape">Packaging Bags / Tape</option>
+                            <option value="Generator Fuel">Generator Fuel</option>
+                            <option value="Repairs & Maintenance">Repairs & Maintenance</option>
+                            <option value="Other Expense">Other Expense</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Amount (KES)</label>
+                        <input type="number" id="exp-amount" class="form-control" min="1" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Paid From</label>
+                        <select id="exp-account" class="form-control">
+                            <option value="cash">💵 Cash in Drawer</option>
+                            <option value="bank">🏦 Bank Account / M-Pesa</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Description / Note</label>
+                        <input type="text" id="exp-desc" class="form-control" placeholder="e.g. Paid KPLC token for shop meter" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline btn-modal-cancel">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Expense</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- CASH / BANK TRANSFER MODAL -->
+    <div class="modal-overlay" id="transfer-modal">
+        <div class="modal-card" style="max-width: 420px;">
+            <div class="modal-header">
+                <h3 class="modal-title">Internal Money Transfer</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <form id="transfer-form">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label class="form-label">Transfer Direction</label>
+                        <select id="trans-from" class="form-control">
+                            <option value="cash">💵 Cash Drawer ➔ 🏦 Bank Account (Deposit)</option>
+                            <option value="bank">🏦 Bank Account ➔ 💵 Cash Drawer (Withdrawal)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Transfer Amount (KES)</label>
+                        <input type="number" id="trans-amount" class="form-control" min="1" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Bank Reference / Deposit Slip No</label>
+                        <input type="text" id="trans-ref" class="form-control" placeholder="e.g. DEP-9901">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Notes</label>
+                        <input type="text" id="trans-notes" class="form-control" placeholder="e.g. Daily cash banking">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline btn-modal-cancel">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Execute Transfer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- CREATE & DISPATCH STOCK TRANSFER MODAL -->
+    <div class="modal-overlay" id="create-transfer-modal">
+        <div class="modal-card" style="max-width: 650px;">
+            <div class="modal-header">
+                <div>
+                    <h3 class="modal-title">Create Stock Transfer (Inter-Branch Dispatch)</h3>
+                    <small style="color: #64748b;">No approval required. Initiator dispatches directly; receiving location physically confirms receipt.</small>
+                </div>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; background: #f8fafc; padding: 0.75rem; border-radius: var(--radius-md); margin-bottom: 1rem;">
+                    <div class="form-group" style="margin: 0;">
+                        <label class="form-label">Sending Location (From)</label>
+                        <select id="transfer-from-location" class="form-control" style="font-weight: 700;"></select>
+                    </div>
+                    <div class="form-group" style="margin: 0;">
+                        <label class="form-label">Receiving Destination (To)</label>
+                        <select id="transfer-to-location" class="form-control" style="font-weight: 700; color: #1e3a8a;"></select>
+                    </div>
+                </div>
+
+                <!-- Add Line Items Controls -->
+                <div style="background: #ffffff; border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.85rem; margin-bottom: 1rem;">
+                    <div class="form-group">
+                        <label class="form-label">Select Electronic Item</label>
+                        <select id="transfer-item-select" class="form-control"></select>
+                        <div id="transfer-unit-conversion-help" style="font-size: 0.75rem; color: #0284c7; margin-top: 3px;"></div>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 0.75rem; align-items: flex-end;">
+                        <div class="form-group" style="margin: 0;">
+                            <label class="form-label">Cartons (Ctn)</label>
+                            <input type="number" id="trans-input-ctn" class="form-control" value="0" min="0" style="text-align: center;">
+                        </div>
+                        <div class="form-group" style="margin: 0;">
+                            <label class="form-label">Packets (Pkt)</label>
+                            <input type="number" id="trans-input-pkt" class="form-control" value="0" min="0" style="text-align: center;">
+                        </div>
+                        <div class="form-group" style="margin: 0;">
+                            <label class="form-label">Loose Pieces (Pcs)</label>
+                            <input type="number" id="trans-input-pcs" class="form-control" value="0" min="0" style="text-align: center;">
+                        </div>
+                        <button type="button" class="btn btn-secondary" id="btn-add-transfer-line" style="height: 38px;">
+                            ➕ Add
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Cart Table of Items To Transfer -->
+                <div class="table-container" style="max-height: 220px; overflow-y: auto; margin-bottom: 1rem;">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Code</th>
+                                <th>Product Name</th>
+                                <th style="text-align: center;">Ctn</th>
+                                <th style="text-align: center;">Pkt</th>
+                                <th style="text-align: center;">Pcs</th>
+                                <th style="text-align: right;">Total Pcs</th>
+                                <th style="text-align: center;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="transfer-cart-table-body">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Dispatch Notes / Transport Reference</label>
+                    <input type="text" id="transfer-notes-input" class="form-control" placeholder="e.g. Sent via driver John / Van KDF 123A">
+                </div>
+            </div>
+            <div class="modal-footer" style="justify-content: space-between;">
+                <div style="font-size: 0.82rem; color: #64748b;">
+                    <span id="transfer-cart-line-count">0</span> product line(s) in transfer
+                </div>
+                <div style="display: flex; gap: 0.5rem;">
+                    <button type="button" class="btn btn-outline btn-modal-cancel">Cancel</button>
+                    <button type="button" class="btn btn-primary" id="btn-dispatch-transfer-confirm">
+                        🚚 Dispatch Stock & Print Thermal Receipt
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- CONFIRM PHYSICAL RECEIPT MODAL AT DESTINATION -->
+    <div class="modal-overlay" id="confirm-receipt-modal">
+        <div class="modal-card" style="max-width: 650px;">
+            <div class="modal-header">
+                <div>
+                    <h3 class="modal-title">Confirm Physical Receipt & Verify Stock</h3>
+                    <small style="color: #64748b;">Check physical items received against dispatched quantities before updating stock.</small>
+                </div>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="confirm-rec-transfer-id">
+                <div style="background: #f1f5f9; padding: 0.75rem 1rem; border-radius: var(--radius-md); margin-bottom: 1rem; display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; font-size: 0.8rem;">
+                    <div>Transfer: <strong id="confirm-rec-trans-no" style="color: #2563eb;"></strong></div>
+                    <div>From: <strong id="confirm-rec-from"></strong></div>
+                    <div>To: <strong id="confirm-rec-to"></strong></div>
+                    <div>Dispatched By: <span id="confirm-rec-dispatched-by"></span></div>
+                </div>
+
+                <div class="table-container" style="max-height: 250px; overflow-y: auto; margin-bottom: 1rem;">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Item Dispatched</th>
+                                <th style="text-align: center;">Expected Qty</th>
+                                <th>Actually Received (Ctn/Pkt/Pcs)</th>
+                                <th>Condition / Discrepancy</th>
+                            </tr>
+                        </thead>
+                        <tbody id="confirm-rec-items-body">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Receiving Notes / Discrepancy Comments</label>
+                    <input type="text" id="confirm-rec-notes" class="form-control" placeholder="e.g. All goods counted and verified in good shape">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline btn-modal-cancel">Cancel</button>
+                <button type="button" class="btn btn-success" onclick="transferManager.processConfirmReceiptFromModal()">
+                    ✅ Confirm Physical Receipt & Update Stock
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- REGISTER LOCATION MODAL -->
+    <div class="modal-overlay" id="location-modal">
+        <div class="modal-card" style="max-width: 440px;">
+            <div class="modal-header">
+                <h3 class="modal-title">Register Shop or Store</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <form id="location-form">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label class="form-label">Location / Branch Name</label>
+                        <input type="text" id="loc-name" class="form-control" placeholder="e.g. Mombasa Road Mega Store" required>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                        <div class="form-group">
+                            <label class="form-label">Location Code</label>
+                            <input type="text" id="loc-code" class="form-control" placeholder="e.g. STORE-02" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Location Type</label>
+                            <select id="loc-type" class="form-control">
+                                <option value="shop">🛍️ Retail Shop</option>
+                                <option value="store">🏢 Warehouse Store</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Physical Address / Stall</label>
+                        <input type="text" id="loc-address" class="form-control" placeholder="e.g. Gateway Mall, Ground Floor">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Phone Number</label>
+                        <input type="text" id="loc-phone" class="form-control" placeholder="0712345678">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline btn-modal-cancel">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Location</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- DEDICATED THERMAL PRINT CONTAINER -->
+    <div id="receipt-print-wrapper"></div>
+
+    <!-- TOAST NOTIFICATIONS CONTAINER -->
+    <div id="toast-container"></div>
+
+    <!-- Core Scripts -->
+    <script src="js/db.js"></script>
+    <script src="js/sync.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/pos.js"></script>
+    <script src="js/transfers.js"></script>
+    <script src="js/returns.js"></script>
+    <script src="js/credit.js"></script>
+    <script src="js/stock.js"></script>
+    <script src="js/cashbook.js"></script>
+    <script src="js/reports.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>

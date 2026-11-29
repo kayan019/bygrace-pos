@@ -1,0 +1,10 @@
+{
+  "name": "bygrace-pos",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ByGrace Electronics POS - static front end + Netlify Functions + Postgres (Neon)",
+  "dependencies": {
+    "@neondatabase/serverless": "^0.10.4"
+  },
+  "engines": { "node": ">=18" }
+}
