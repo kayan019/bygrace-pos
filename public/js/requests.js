@@ -9,15 +9,15 @@ class RequestsManager {
     render() {
         const tbody = document.getElementById('approval-requests-body');
         if (!tbody) return;
-        const user = window.auth.getCurrentUser();
-        let rows = window.db.getApprovalRequests();
-        if (!this.canReview()) rows = rows.filter(r => r.createdById === (user && user.id));
+        if (!this.canReview()) { tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:2rem;color:#64748b;">Requests are restricted to managers and administrators.</td></tr>'; return; }
+        const rows = window.db.getApprovalRequests();
         if (!rows.length) {
             tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:2rem;color:#94a3b8;">No requests to display.</td></tr>';
             return;
         }
         tbody.innerHTML = rows.map(r => {
             const isStock = r.type === 'stock_count';
+            const isSaved = r.type === 'saved_item_return';
             const details = isStock
                 ? `<strong>${r.itemName} (${r.itemCode})</strong><div>${r.locationName} · System ${r.systemStockPieces} pcs → Counted ${r.countedPieces} pcs (${Number(r.variancePieces) > 0 ? '+' : ''}${r.variancePieces} pcs)</div><small>${r.countBreakdown || ''}</small>`
                 : `<strong>${r.itemName} (${r.itemCode})</strong><div>${r.qty} ${(r.unit || 'pcs').toUpperCase()} · ${r.locationName || 'Location'} · Receipt ${r.receiptId || '-'}</div><small>Refund / credit: KES ${(Number(r.refundAmount) || 0).toLocaleString()}</small>`;
@@ -25,7 +25,8 @@ class RequestsManager {
             const action = this.canReview() && r.status === 'pending'
                 ? `<button class="btn btn-primary btn-sm" onclick="requestsManager.review('${r.id}','approved')">Approve</button> <button class="btn btn-outline btn-sm" onclick="requestsManager.review('${r.id}','declined')">Decline</button>`
                 : (r.reviewedBy ? `<small>${r.reviewedBy} · ${new Date(r.reviewedAt).toLocaleString()}</small>` : '—');
-            return `<tr><td><code>${r.id}</code><div><small>${new Date(r.createdAt).toLocaleString()}</small></div></td><td><span class="badge badge-info">${isStock ? 'Physical stock count' : 'Customer return'}</span><div style="font-size:.8rem;margin-top:.35rem;">${details}</div></td><td>${r.reason || '—'}</td><td>${r.createdByName}</td><td>${status}${r.reviewNotes ? `<div style="font-size:.75rem;color:#64748b;margin-top:.25rem;">${r.reviewNotes}</div>` : ''}</td><td>${action}</td></tr>`;
+            const typeLabel = isStock ? 'Physical stock count' : (isSaved ? 'Saved credit item return' : 'Customer return');
+            return `<tr><td><code>${r.id}</code><div><small>${new Date(r.createdAt).toLocaleString()}</small></div></td><td><span class="badge badge-info">${typeLabel}</span>${isSaved ? `<div><strong>${r.customerName || ''}</strong></div>` : ''}<div style="font-size:.8rem;margin-top:.35rem;">${details}</div></td><td>${r.reason || '—'}</td><td>${r.createdByName}</td><td>${status}${r.reviewNotes ? `<div style="font-size:.75rem;color:#64748b;margin-top:.25rem;">${r.reviewNotes}</div>` : ''}</td><td>${action}</td></tr>`;
         }).join('');
     }
 

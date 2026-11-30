@@ -1716,6 +1716,14 @@ class Database {
                 const customer = this.getCustomerById(returnEntry.customerId);
                 if (customer) {
                     customer.currentBalance = Math.max(0, (customer.currentBalance || 0) - refundAmt);
+                    if (returnEntry.savedItemId && Array.isArray(customer.itemsWishlist)) {
+                        const saved = customer.itemsWishlist.find(row => row.id === returnEntry.savedItemId);
+                        if (saved) {
+                            saved.qty = Math.max(0, (Number(saved.qty) || 0) - (Number(returnEntry.qty) || 0));
+                            saved.total = saved.qty * (Number(saved.price) || 0);
+                            if (saved.qty === 0) customer.itemsWishlist = customer.itemsWishlist.filter(row => row.id !== returnEntry.savedItemId);
+                        }
+                    }
                     if (customer.currentBalance === 0 && Array.isArray(customer.itemsWishlist)) {
                         customer.itemsWishlist = customer.itemsWishlist.filter(item => item.status !== 'Supplied (On Credit)');
                     }
@@ -1762,6 +1770,12 @@ class Database {
                 });
             } else if (request.type === 'customer_return') {
                 this.addReturn(request.returnEntry);
+            } else if (request.type === 'saved_item_return') {
+                const customer = this.getCustomerById(request.customerId);
+                if (customer && Array.isArray(customer.itemsWishlist)) {
+                    customer.itemsWishlist = customer.itemsWishlist.filter(item => item.id !== request.savedItemId);
+                    this.saveCustomer(customer);
+                }
             }
         }
         request.status = decision;

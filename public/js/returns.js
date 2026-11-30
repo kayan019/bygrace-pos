@@ -130,8 +130,9 @@ class ReturnsManager {
             if (opt && opt.value) {
                 const item = window.db.getItemById(opt.value);
                 if (item) {
-                    const unit = document.getElementById('ret-unit').value || 'pcs';
-                    const price = window.db.getPrice(item, unit, 'retail');
+                    const unit = opt.dataset.unit || document.getElementById('ret-unit').value || 'pcs';
+                    document.getElementById('ret-unit').value = unit;
+                    const price = Number(opt.dataset.price) || window.db.getPrice(item, unit, 'retail');
                     document.getElementById('ret-unit-price').value = price;
                     const qty = Number(document.getElementById('ret-qty').value) || 1;
                     document.getElementById('ret-total-refund').value = price * qty;
@@ -172,6 +173,7 @@ class ReturnsManager {
         }
 
         window.showToast(`Found receipt #${sale.id} for ${sale.customerName}`, 'success');
+        document.getElementById('ret-receipt-lookup').value = sale.id;
 
         // Populate items from this receipt
         const select = document.getElementById('ret-item-select');
@@ -194,16 +196,27 @@ class ReturnsManager {
         document.getElementById('ret-location-id').value = sale.locationId || window.db.getActiveLocationId();
     }
 
-    startCreditReturn(saleId, itemId) {
+    startCreditReturn(saleId, itemId, savedItemId = '', reason = '', returnQty = 1) {
+        const sale = window.db.getSales().find(row => row.id === saleId);
+        if (!sale || sale.paymentMethod !== 'credit' || !sale.customerId) {
+            window.showToast('This credit sale could not be found. Refresh the customer profile and try again.', 'error');
+            return;
+        }
+        this.showReturnModal();
         document.getElementById('ret-receipt-lookup').value = saleId;
         this.lookupReceipt();
         const itemSelect = document.getElementById('ret-item-select');
-        if (itemSelect) itemSelect.value = itemId;
-        itemSelect && itemSelect.dispatchEvent(new Event('change'));
+        const saleItem = (sale.items || []).find(item => item.itemId === itemId);
+        if (!saleItem || !itemSelect) { window.showToast('The selected item was not found on this credit receipt.', 'error'); return; }
+        itemSelect.value = itemId;
+        document.getElementById('ret-unit').value = saleItem.unit || 'pcs';
+        document.getElementById('ret-qty').value = Math.max(1, Math.min(Number(returnQty) || 1, Number(saleItem.qty) || 1));
+        document.getElementById('ret-unit-price').value = Number(saleItem.unitPrice || saleItem.price) || 0;
+        document.getElementById('ret-total-refund').value = (Number(saleItem.unitPrice || saleItem.price) || 0) * Number(document.getElementById('ret-qty').value);
         const method = document.getElementById('ret-refund-method');
         if (method) method.value = 'credit';
-        const modal = document.getElementById('return-modal');
-        if (modal) modal.classList.add('active');
+        document.getElementById('ret-saved-item-id').value = savedItemId || '';
+        document.getElementById('ret-reason').value = reason || '';
     }
 
     processReturnFromForm() {
@@ -231,10 +244,27 @@ class ReturnsManager {
             return;
         }
         const restockItem = document.getElementById('ret-restock-check').checked;
-        const reason = document.getElementById('ret-reason').value.trim() || 'Customer return';
+        const reason = document.getElementById('ret-reason').value.trim();
+        if (!reason) { window.showToast('Enter the reason for the return.', 'warning'); document.getElementById('ret-reason').focus(); return; }
 
         const currentUser = window.auth.getCurrentUser();
         const now = new Date();
+
+        if (receiptId) {
+            const sale = window.db.getSales().find(row => row.id === receiptId);
+            const soldLine = sale && (sale.items || []).find(line => line.itemId === itemId);
+            if (sale && soldLine) {
+                const soldPieces = window.db.unitToPieces(item, soldLine.unit, soldLine.qty);
+                const alreadyReturned = window.db.getReturns()
+                    .filter(row => row.receiptId === sale.id && row.itemId === itemId)
+                    .reduce((sum, row) => sum + window.db.unitToPieces(item, row.unit, row.qty), 0);
+                const thisReturn = window.db.unitToPieces(item, unit, qty);
+                if (alreadyReturned + thisReturn > soldPieces) {
+                    window.showToast(`Return quantity exceeds the remaining receipt quantity (${Math.max(0, soldPieces - alreadyReturned)} pcs).`, 'error');
+                    return;
+                }
+            }
+        }
 
         const returnEntry = {
             receiptId: receiptId,
@@ -248,6 +278,7 @@ class ReturnsManager {
             refundMethod: refundMethod,
             customerName: customerName,
             customerId: customerId || null,
+            savedItemId: document.getElementById('ret-saved-item-id').value || null,
             locationId: document.getElementById('ret-location-id').value || window.db.getActiveLocationId(),
             restockItem: restockItem,
             reason: reason,
@@ -271,19 +302,14 @@ class ReturnsManager {
             reason: returnEntry.reason,
             returnEntry
         });
-        const currentUser = window.auth.getCurrentUser();
-        const isReviewer = currentUser && ['admin', 'manager'].includes(currentUser.role);
-        if (isReviewer) window.db.resolveApprovalRequest(request.id, 'approved', 'Submitted and approved by authorized reviewer.');
-        window.showToast(isReviewer ? 'Customer return approved and processed.' : 'Return request submitted. Inventory and balance will update after manager/admin approval.', 'success');
+        window.showToast('Return request submitted. Inventory and balance will update after manager/admin approval.', 'success');
 
         this.closeModal();
         this.renderReturnsTable();
 
         // Refresh other views
         if (window.posTerminal) window.posTerminal.renderCatalog();
-        if (window.cashBookManager) window.cashBookManager.renderCashBook();
-
-        this.printReturnSlip(returnEntry.id);
+        if (window.requestsManager) window.requestsManager.render();
     }
 
     printReturnSlip(returnId) {

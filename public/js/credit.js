@@ -68,7 +68,7 @@ class CreditManager {
                 <td><strong>${curr} ${(Number(r.item.total) || 0).toLocaleString()}</strong></td>
                 <td>
                     <div style="display:flex;gap:0.3rem;">
-                        <button class="btn btn-outline btn-sm" onclick="creditManager.showEditSavedItemModal('${r.customer.id}', ${r.idx})" title="Update Qty / Status / Item">✏️ Update</button>
+                        <button class="btn btn-outline btn-sm" onclick="creditManager.requestSavedItemReturn('${r.customer.id}', ${r.idx})" title="Submit item return request">↩️ Return</button>
                         <button class="btn btn-primary btn-sm" onclick="creditManager.selectCustomer('${r.customer.id}')" title="Open Customer">👁️ View</button>
                     </div>
                 </td>
@@ -262,10 +262,7 @@ class CreditManager {
                                     <td style="text-align: right;">${curr} ${Number(it.price).toLocaleString()}</td>
                                     <td style="text-align: right;"><strong>${curr} ${Number(it.total).toLocaleString()}</strong></td>
                                     <td style="text-align: center;">
-                                        <div style="display:flex;gap:0.25rem;justify-content:center;">
-                                            <button class="btn btn-outline btn-sm" onclick="creditManager.showEditSavedItemModal('${customer.id}', ${idx})" title="Edit Saved Item / Status">✏️</button>
-                                            <button class="btn-remove-item" onclick="creditManager.removeItemFromCustomer('${customer.id}', ${idx})" title="Remove item">&times;</button>
-                                        </div>
+                                        <button class="btn btn-outline btn-sm" onclick="creditManager.requestSavedItemReturn('${customer.id}', ${idx})" title="Submit item return request">↩️ Return</button>
                                     </td>
                                 </tr>
                             `).join('')}
@@ -288,6 +285,34 @@ class CreditManager {
                 </div>
             </div>
         `;
+    }
+
+    requestSavedItemReturn(customerId, idx) {
+        const customer = window.db.getCustomerById(customerId);
+        const saved = customer && customer.itemsWishlist && customer.itemsWishlist[idx];
+        if (!saved) return;
+        const reason = window.prompt(`Reason for returning ${saved.name}:`, '');
+        if (reason === null) return;
+        if (!reason.trim()) { window.showToast('Enter the reason for the return.', 'warning'); return; }
+
+        if (saved.status === 'Supplied (On Credit)') {
+            const sales = window.db.getSales()
+                .filter(s => s.customerId === customerId && s.paymentMethod === 'credit' && s.status !== 'voided')
+                .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+            const match = sales.find(s => (s.items || []).some(line => line.itemId === saved.itemId));
+            if (!match) { window.showToast('Could not find the credit receipt for this supplied item.', 'error'); return; }
+            window.returnsManager.startCreditReturn(match.id, saved.itemId, saved.id, reason.trim(), saved.qty);
+            return;
+        }
+
+        window.db.createApprovalRequest({
+            type: 'saved_item_return', customerId, savedItemId: saved.id,
+            customerName: customer.name, itemId: saved.itemId, itemCode: saved.itemCode,
+            itemName: saved.name, qty: saved.qty, unit: saved.unit, refundAmount: 0,
+            locationName: window.db.getActiveLocation().name, receiptId: 'Saved item', reason: reason.trim()
+        });
+        window.showToast('Return request submitted. A manager or administrator must approve it.', 'success');
+        if (window.requestsManager) window.requestsManager.render();
     }
 
     // Everything this customer took on credit through the POS (from the sales records)

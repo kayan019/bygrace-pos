@@ -70,7 +70,7 @@ const PERMISSIONS = {
         cashbook: false,
         reconciliation: true,
         reports: true,
-        requests: true,
+        requests: false,
         locations: false,
         employees: false,
         settings: false,
@@ -91,7 +91,7 @@ const PERMISSIONS = {
         cashbook: false,
         reconciliation: false,
         reports: false,
-        requests: true,
+        requests: false,
         locations: false,
         employees: false,
         settings: false,
@@ -112,7 +112,7 @@ const PERMISSIONS = {
         cashbook: false,
         reconciliation: false,
         reports: false,
-        requests: true,
+        requests: false,
         locations: false,
         employees: false,
         settings: false,
@@ -133,7 +133,7 @@ const PERMISSIONS = {
         cashbook: false,
         reconciliation: true,
         reports: false,
-        requests: true,
+        requests: false,
         locations: false,
         employees: false,
         settings: false,
@@ -309,6 +309,8 @@ class AuthManager {
 
             if (tabName === 'employees' || tabName === 'settings') {
                 nav.style.display = adminOnly ? 'flex' : 'none';
+            } else if (tabName === 'requests') {
+                nav.style.display = this.can('requests') ? 'flex' : 'none';
             } else {
                 nav.style.display = 'flex';
             }
