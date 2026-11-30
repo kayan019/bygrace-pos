@@ -272,6 +272,8 @@ class CreditManager {
                     </table>
                 </div>
 
+                ${this.renderCreditSalesSection(customer, curr)}
+
                 ${items.length > 0 ? `
                     <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 0.5rem;">
                         <button class="btn btn-accent btn-sm" onclick="creditManager.dispatchItemsAsCreditSale('${customer.id}')">
@@ -285,6 +287,42 @@ class CreditManager {
                 </div>
             </div>
         `;
+    }
+
+    // Everything this customer took on credit through the POS (from the sales records)
+    renderCreditSalesSection(customer, curr) {
+        const sales = window.db.getSales()
+            .filter(sl => sl.customerId === customer.id && sl.paymentMethod === 'credit' && sl.status !== 'voided')
+            .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+        const rows = [];
+        sales.forEach(sl => {
+            (sl.items || []).forEach(it => {
+                rows.push(`
+                    <tr>
+                        <td><strong>${it.name}</strong><div style="font-size:0.72rem;color:#64748b;"><code>${it.code || it.itemCode || ''}</code></div></td>
+                        <td><strong>${it.qty} ${(it.unit || 'pcs').toUpperCase()}</strong></td>
+                        <td><code>${sl.date || '-'}</code></td>
+                        <td><code>${sl.id}</code></td>
+                        <td><span class="badge badge-warning">GIVEN ON CREDIT</span></td>
+                        <td style="text-align: right;">${curr} ${Number(it.unitPrice || it.price || 0).toLocaleString()}</td>
+                        <td style="text-align: right;"><strong>${curr} ${Number(it.total || 0).toLocaleString()}</strong></td>
+                    </tr>`);
+            });
+        });
+        const total = sales.reduce((sum, sl) => sum + (Number(sl.grandTotal) || 0), 0);
+        return `
+            <div style="margin: 1.25rem 0 0.5rem;">
+                <h4 style="font-size: 0.95rem; font-weight: 700; color: #0f172a;">Items Given on Credit (${sales.length} sale${sales.length === 1 ? '' : 's'}${sales.length ? ' · ' + curr + ' ' + total.toLocaleString() : ''})</h4>
+                <span style="font-size: 0.75rem; color: #64748b;">Every item sold to ${customer.name} on credit from the Sales screen, with its date and receipt number</span>
+            </div>
+            <div class="table-container" style="margin-bottom: 1rem;">
+                <table class="data-table">
+                    <thead><tr><th>Item & Code</th><th>Qty & Unit</th><th>Date</th><th>Receipt</th><th>Status</th><th style="text-align:right;">Unit Price</th><th style="text-align:right;">Total</th></tr></thead>
+                    <tbody>
+                        ${rows.length ? rows.join('') : `<tr><td colspan="7" style="text-align:center;padding:1.25rem;color:#94a3b8;">No credit sales recorded for ${customer.name} yet. Any part of the debt entered manually (opening balance) shows only in the outstanding debt above.</td></tr>`}
+                    </tbody>
+                </table>
+            </div>`;
     }
 
     bindEvents() {

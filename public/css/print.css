@@ -1,5 +1,10 @@
 /* Print Stylesheet for Bygrace Electronics Shop POS */
 
+/* The receipt print area is never shown on screen, only when printing */
+#receipt-print-wrapper {
+    display: none;
+}
+
 @media print {
     /* Hide all non-printable elements */
     body, #app-container, .sidebar, .top-bar, .modal-close, .modal-footer, .btn, #toast-container {
@@ -13,6 +18,7 @@
     }
 
     #receipt-print-wrapper {
+        display: block !important;
         position: absolute !important;
         left: 0 !important;
         top: 0 !important;

@@ -1037,6 +1037,8 @@ class POSTerminal {
 
         this.currentReceiptSale = null;
         this.lastReceiptType = 'other';
+        const pw = document.getElementById('receipt-print-wrapper');
+        if (pw) pw.innerHTML = '';   // nothing left behind after printing
         this.resetSaleScreen();
 
         if (window.app && window.auth.can('pos')) {
