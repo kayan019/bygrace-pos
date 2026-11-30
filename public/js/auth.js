@@ -2,7 +2,7 @@
  * Bygrace Electronics Shop - Authentication & Role-Based Access Control (RBAC)
  * Supports Administrator (admin), Manager, Supervisor, Salesperson, Storekeeper, Cashier.
  * Enforces Admin-only access to Employees & Moves and Store Settings & Backup.
- * Includes automatic inactivity logout and manager PIN override authorization.
+ * Includes manual session locking and manager PIN override authorization.
  */
 
 const ROLES = {
@@ -28,6 +28,7 @@ const PERMISSIONS = {
         cashbook: true,
         reconciliation: true,
         reports: true,
+        requests: true,
         locations: true,
         employees: true,
         settings: true,
@@ -48,6 +49,7 @@ const PERMISSIONS = {
         cashbook: true,
         reconciliation: true,
         reports: true,
+        requests: true,
         locations: true,
         employees: false, // STRICTLY Administrator only
         settings: false,  // STRICTLY Administrator only
@@ -68,6 +70,7 @@ const PERMISSIONS = {
         cashbook: false,
         reconciliation: true,
         reports: true,
+        requests: true,
         locations: false,
         employees: false,
         settings: false,
@@ -88,6 +91,7 @@ const PERMISSIONS = {
         cashbook: false,
         reconciliation: false,
         reports: false,
+        requests: true,
         locations: false,
         employees: false,
         settings: false,
@@ -108,6 +112,7 @@ const PERMISSIONS = {
         cashbook: false,
         reconciliation: false,
         reports: false,
+        requests: true,
         locations: false,
         employees: false,
         settings: false,
@@ -128,6 +133,7 @@ const PERMISSIONS = {
         cashbook: false,
         reconciliation: true,
         reports: false,
+        requests: true,
         locations: false,
         employees: false,
         settings: false,
@@ -264,17 +270,8 @@ class AuthManager {
 
     resetInactivityTimer() {
         if (this.inactivityTimer) clearTimeout(this.inactivityTimer);
-        if (!this.getCurrentUser()) return;
-
-        const settings = window.db.getSettings();
-        const mins = 5;
+        this.inactivityTimer = null;
         this.lastActivityAt = Date.now();
-
-        this.inactivityTimer = setTimeout(() => {
-            if (this.getCurrentUser()) {
-                this.logout(`Session automatically locked after ${mins} minutes of inactivity.`);
-            }
-        }, mins * 60 * 1000);
     }
 
     updateUI() {

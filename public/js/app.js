@@ -133,6 +133,7 @@ class App {
         window.returnsManager.init();
         window.stockManager.init();
         window.cashBookManager.init();
+        window.requestsManager.init();
         window.reportsManager.init();
         window.employeeManager.init();
 
@@ -203,6 +204,7 @@ class App {
             returns: { title: 'Customer Returns & Refunds', desc: 'Process returned electronics, restock inventory & refund cash/bank' },
             credit: { title: 'Credit Customers & Debtors', desc: 'Saved credit clients, wanted items list, invoices & debt settlement' },
             stockTaking: { title: 'Stock Taking & Inventory', desc: 'Packaging carton specs, physical counts, variance audits & restock' },
+            requests: { title: 'Requests & Approvals', desc: 'Review stock-count and customer-return requests' },
             cashbook: { title: 'Store Cash Book', desc: 'Cash in drawer vs Bank balance, expense logging & money flow' },
             reports: { title: 'Sales Analytics & Reports', desc: 'Daily sales of today or any suggested date with cash/bank breakdown' },
             employees: { title: 'Employee Management & Permissions', desc: 'Add staff with restricted moves (Salespersons, Supervisors, Managers)' },
@@ -223,6 +225,7 @@ class App {
         if (tabId === 'transfers') window.transferManager.init();
         if (tabId === 'stockTaking') window.stockManager.init();
         if (tabId === 'cashbook') window.cashBookManager.init();
+        if (tabId === 'requests') window.requestsManager.render();
         if (tabId === 'reports') window.reportsManager.init();
         if (tabId === 'credit') window.creditManager.renderCustomerList();
         if (tabId === 'returns') window.returnsManager.renderReturnsTable();

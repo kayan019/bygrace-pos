@@ -19,6 +19,7 @@ const STORAGE_KEYS = {
     PURCHASES: 'bygrace_purchases',
     DAMAGED_STOCK: 'bygrace_damaged_stock',
     RECONCILIATIONS: 'bygrace_reconciliations',
+    APPROVAL_REQUESTS: 'bygrace_approval_requests',
     PROFORMAS: 'bygrace_proformas',
     DELIVERY_NOTES: 'bygrace_delivery_notes',
     SYNC_QUEUE: 'bygrace_sync_queue',
@@ -144,7 +145,7 @@ const DEFAULT_SETTINGS = {
 const DEFAULT_LOCATIONS = [
     {
         id: 'loc-1',
-        name: 'Main Store / Central Warehouse',
+        name: 'Main Store',
         type: 'store', // 'store' | 'shop'
         code: 'STORE-01',
         address: 'Warehouse Hub G-02, Industrial Wing',
@@ -164,8 +165,8 @@ const DEFAULT_LOCATIONS = [
     },
     {
         id: 'loc-3',
-        name: 'CBD Branch Shop',
-        type: 'shop',
+        name: 'second store',
+        type: 'store',
         code: 'SHOP-02',
         address: 'City Center Mall, 2nd Floor, Room 204',
         phone: '0733998877',
@@ -948,6 +949,9 @@ class Database {
         if (!localStorage.getItem(STORAGE_KEYS.RECONCILIATIONS)) {
             localStorage.setItem(STORAGE_KEYS.RECONCILIATIONS, JSON.stringify(DEFAULT_RECONCILIATIONS));
         }
+        if (!localStorage.getItem(STORAGE_KEYS.APPROVAL_REQUESTS)) {
+            localStorage.setItem(STORAGE_KEYS.APPROVAL_REQUESTS, JSON.stringify([]));
+        }
         if (!localStorage.getItem(STORAGE_KEYS.PROFORMAS)) {
             localStorage.setItem(STORAGE_KEYS.PROFORMAS, JSON.stringify([]));
         }
@@ -973,6 +977,14 @@ class Database {
         if (!localStorage.getItem(STORAGE_KEYS.ACTIVE_LOCATION)) {
             localStorage.setItem(STORAGE_KEYS.ACTIVE_LOCATION, 'loc-2');
         }
+        try {
+            const locations = JSON.parse(localStorage.getItem(STORAGE_KEYS.LOCATIONS) || '[]');
+            const mainStore = locations.find(l => l.id === 'loc-1');
+            if (mainStore && mainStore.name === 'Main Store / Central Warehouse') mainStore.name = 'Main Store';
+            const second = locations.find(l => l.id === 'loc-3');
+            if (second && second.name === 'CBD Branch Shop') { second.name = 'second store'; second.type = 'store'; }
+            localStorage.setItem(STORAGE_KEYS.LOCATIONS, JSON.stringify(locations));
+        } catch (_) {}
         // Migrate legacy admin user (username 'admin' role 'manager' -> 'admin')
         try {
             const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
@@ -1095,10 +1107,17 @@ class Database {
 
     getLocationName(id) {
         const loc = this.getLocationById(id);
-        return loc ? loc.name : 'Unknown Location';
+        if (loc) return loc.name;
+        try {
+            const archived = JSON.parse(localStorage.getItem('bygrace_deleted_locations') || '[]');
+            const old = archived.find(location => location.id === id);
+            if (old) return old.name;
+        } catch (_) {}
+        return 'Unknown Location';
     }
 
     saveLocation(location) {
+        this.assertAdmin('add or edit shops and stores');
         const locations = this.getLocations();
         const index = locations.findIndex(l => l.id === location.id);
         if (index >= 0) {
@@ -1109,6 +1128,25 @@ class Database {
         }
         this.set(STORAGE_KEYS.LOCATIONS, locations);
         return location;
+    }
+
+    deleteLocation(id) {
+        this.assertAdmin('delete shops and stores');
+        if (id === 'loc-1' || id === 'loc-2') throw new Error('Main Store and Main Shop cannot be deleted.');
+        const stockRemains = this.getItems().some(item => item.stocks && Number(item.stocks[id]) > 0);
+        if (stockRemains) throw new Error('Transfer all stock out of this location before deleting it.');
+        const currentLocations = this.getLocations();
+        const location = currentLocations.find(row => row.id === id);
+        if (this.getTransfers().some(t => t.status === 'dispatched' && (t.fromLocationId === id || t.toLocationId === id))) throw new Error('Resolve pending transfers before deleting this location.');
+        if (this.getApprovalRequests().some(r => r.status === 'pending' && r.locationId === id)) throw new Error('Resolve pending requests before deleting this location.');
+        const archived = JSON.parse(localStorage.getItem('bygrace_deleted_locations') || '[]');
+        archived.unshift(location);
+        localStorage.setItem('bygrace_deleted_locations', JSON.stringify(archived));
+        const locations = currentLocations.filter(row => row.id !== id);
+        if (locations.length === this.getLocations().length) throw new Error('Location not found.');
+        this.set(STORAGE_KEYS.LOCATIONS, locations);
+        if (this.getActiveLocationId() === id) this.setActiveLocationId('loc-2');
+        return true;
     }
 
     getActiveLocationId() {
@@ -1687,6 +1725,51 @@ class Database {
         }
 
         return returnEntry;
+    }
+
+    getApprovalRequests() { return this.get(STORAGE_KEYS.APPROVAL_REQUESTS); }
+
+    createApprovalRequest(request) {
+        const user = this.getCurrentUser();
+        if (!user) throw new Error('Sign in before submitting a request.');
+        const requests = this.getApprovalRequests();
+        request.id = 'REQ-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5).toUpperCase();
+        request.status = 'pending';
+        request.createdAt = new Date().toISOString();
+        request.createdById = user.id;
+        request.createdByName = user.name;
+        requests.unshift(request);
+        this.set(STORAGE_KEYS.APPROVAL_REQUESTS, requests);
+        return request;
+    }
+
+    resolveApprovalRequest(id, decision, reviewNotes = '') {
+        this.assertRole(['admin', 'manager'], 'approve or decline requests');
+        const requests = this.getApprovalRequests();
+        const request = requests.find(row => row.id === id);
+        if (!request || request.status !== 'pending') throw new Error('This request is no longer pending.');
+        if (decision !== 'approved' && decision !== 'declined') throw new Error('Invalid request decision.');
+        if (decision === 'declined' && !String(reviewNotes).trim()) throw new Error('A reason is required to decline a request.');
+        if (decision === 'approved') {
+            if (request.type === 'stock_count') {
+                this.updateItemStockAt(request.itemId, request.locationId, Number(request.variancePieces) || 0);
+                this.addStockAudit({
+                    locationId: request.locationId, date: request.date, time: request.time,
+                    itemId: request.itemId, itemCode: request.itemCode, itemName: request.itemName,
+                    systemStockPieces: request.systemStockPieces, countedPieces: request.countedPieces,
+                    variancePieces: request.variancePieces, reason: request.reason || 'Stock count approved',
+                    auditedBy: request.createdByName, approvedBy: this.getCurrentUser().name
+                });
+            } else if (request.type === 'customer_return') {
+                this.addReturn(request.returnEntry);
+            }
+        }
+        request.status = decision;
+        request.reviewedAt = new Date().toISOString();
+        request.reviewedBy = this.getCurrentUser().name;
+        request.reviewNotes = String(reviewNotes || '').trim();
+        this.set(STORAGE_KEYS.APPROVAL_REQUESTS, requests);
+        return request;
     }
 
     // ================= Credit Customers =================
@@ -2385,6 +2468,7 @@ class Database {
             exportedAt: new Date().toISOString(),
             settings: this.getSettings(),
             locations: this.getLocations(),
+            deletedLocations: JSON.parse(localStorage.getItem('bygrace_deleted_locations') || '[]'),
             transfers: this.getTransfers(),
             users: this.getUsers(),
             items: this.getItems(),
@@ -2397,6 +2481,7 @@ class Database {
             purchases: this.getPurchases(),
             damagedStock: this.getDamagedStock(),
             reconciliations: this.getReconciliations(),
+            approvalRequests: this.getApprovalRequests(),
             proformas: this.getProformas(),
             deliveryNotes: this.getDeliveryNotes(),
             syncAuditLog: this.getSyncAuditLog(),
@@ -2411,6 +2496,7 @@ class Database {
             const data = JSON.parse(jsonString);
             if (data.settings) this.set(STORAGE_KEYS.SETTINGS, data.settings);
             if (data.locations) this.set(STORAGE_KEYS.LOCATIONS, data.locations);
+            if (data.deletedLocations) localStorage.setItem('bygrace_deleted_locations', JSON.stringify(data.deletedLocations));
             if (data.transfers) this.set(STORAGE_KEYS.TRANSFERS, data.transfers);
             if (data.users && !(window.sync && window.sync.enabled)) this.set(STORAGE_KEYS.USERS, data.users);   // staff/PINs are managed on the server
             if (data.items) this.set(STORAGE_KEYS.ITEMS, data.items);
@@ -2423,6 +2509,7 @@ class Database {
             if (data.purchases) this.set(STORAGE_KEYS.PURCHASES, data.purchases);
             if (data.damagedStock) this.set(STORAGE_KEYS.DAMAGED_STOCK, data.damagedStock);
             if (data.reconciliations) this.set(STORAGE_KEYS.RECONCILIATIONS, data.reconciliations);
+            if (data.approvalRequests) this.set(STORAGE_KEYS.APPROVAL_REQUESTS, data.approvalRequests);
             if (data.proformas) this.set(STORAGE_KEYS.PROFORMAS, data.proformas);
             if (data.deliveryNotes) this.set(STORAGE_KEYS.DELIVERY_NOTES, data.deliveryNotes);
             if (data.syncAuditLog) this.set(STORAGE_KEYS.SYNC_AUDIT_LOG, data.syncAuditLog);

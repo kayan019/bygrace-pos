@@ -496,7 +496,7 @@ class StockManager {
         const locSelect = document.getElementById('recon-location-select');
         if (locSelect) {
             const locations = window.db.getLocations().filter(l => l.active !== false);
-            const suggested = this.selectedLocation !== 'all' ? this.selectedLocation : window.db.getActiveLocationId();
+            const suggested = this.selectedLocation !== 'all' ? this.selectedLocation : (locSelect.value || window.db.getActiveLocationId());
             locSelect.innerHTML = locations.map(l => `<option value="${l.id}" ${l.id === suggested ? 'selected' : ''}>${l.name}</option>`).join('');
             locSelect.onchange = () => this.showStockReconcileModal(itemId);
         }
@@ -591,8 +591,10 @@ class StockManager {
         const currentUser = window.auth.getCurrentUser();
         const now = new Date();
 
-        window.db.addStockAudit({
+        const request = window.db.createApprovalRequest({
+            type: 'stock_count',
             locationId: locId,
+            locationName: loc ? loc.name : 'Store',
             date: now.toISOString().split('T')[0],
             time: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
             itemId: item.id,
@@ -601,19 +603,19 @@ class StockManager {
             systemStockPieces: systemPieces,
             countedPieces: totalCounted,
             variancePieces: variance,
-            reason: `[${loc ? loc.name : 'Store'}] ${notes || 'Exact Physical Count Match'}`,
-            auditedBy: currentUser ? currentUser.name : 'Supervisor'
+            countBreakdown: `${ctns} Ctn + ${pkts} Pkt + ${pcs} pcs`,
+            reason: `[${loc ? loc.name : 'Store'}] ${notes || 'Exact Physical Count Match'}`
         });
-
-        if (variance !== 0) {
-            window.db.updateItemStockAt(item.id, locId, variance);
-        }
-
-        window.showToast(`Stock reconciled for "${item.name}" at ${loc ? loc.name : 'location'}. New count: ${totalCounted} pcs.`, 'success');
+        const isReviewer = currentUser && ['admin', 'manager'].includes(currentUser.role);
+        if (isReviewer) window.db.resolveApprovalRequest(request.id, 'approved', 'Submitted and approved by authorized reviewer.');
+        window.showToast(isReviewer
+            ? `Stock count approved for "${item.name}" at ${loc ? loc.name : 'location'}: ${totalCounted} pcs.`
+            : `Stock count request submitted for ${loc ? loc.name : 'location'}. Inventory will update after manager/admin approval.`, 'success');
 
         this.closeReconcileModal();
         this.renderInventoryTable();
         this.renderAuditsTable();
+        if (window.requestsManager) window.requestsManager.render();
 
         if (window.posTerminal) window.posTerminal.renderCatalog();
     }

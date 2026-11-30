@@ -194,6 +194,18 @@ class ReturnsManager {
         document.getElementById('ret-location-id').value = sale.locationId || window.db.getActiveLocationId();
     }
 
+    startCreditReturn(saleId, itemId) {
+        document.getElementById('ret-receipt-lookup').value = saleId;
+        this.lookupReceipt();
+        const itemSelect = document.getElementById('ret-item-select');
+        if (itemSelect) itemSelect.value = itemId;
+        itemSelect && itemSelect.dispatchEvent(new Event('change'));
+        const method = document.getElementById('ret-refund-method');
+        if (method) method.value = 'credit';
+        const modal = document.getElementById('return-modal');
+        if (modal) modal.classList.add('active');
+    }
+
     processReturnFromForm() {
         const itemSelect = document.getElementById('ret-item-select');
         const selectedOption = itemSelect.selectedOptions[0];
@@ -244,8 +256,25 @@ class ReturnsManager {
             processedBy: currentUser ? currentUser.name : 'Supervisor'
         };
 
-        window.db.addReturn(returnEntry);
-        window.showToast(`Return #${returnEntry.id} processed successfully. Stock & cash updated!`, 'success');
+        const loc = window.db.getLocationById(returnEntry.locationId);
+        const request = window.db.createApprovalRequest({
+            type: 'customer_return',
+            itemId: returnEntry.itemId,
+            itemCode: returnEntry.itemCode,
+            itemName: returnEntry.itemName,
+            qty: returnEntry.qty,
+            unit: returnEntry.unit,
+            refundAmount: returnEntry.refundAmount,
+            refundMethod: returnEntry.refundMethod,
+            receiptId: returnEntry.receiptId,
+            locationName: loc ? loc.name : 'Location',
+            reason: returnEntry.reason,
+            returnEntry
+        });
+        const currentUser = window.auth.getCurrentUser();
+        const isReviewer = currentUser && ['admin', 'manager'].includes(currentUser.role);
+        if (isReviewer) window.db.resolveApprovalRequest(request.id, 'approved', 'Submitted and approved by authorized reviewer.');
+        window.showToast(isReviewer ? 'Customer return approved and processed.' : 'Return request submitted. Inventory and balance will update after manager/admin approval.', 'success');
 
         this.closeModal();
         this.renderReturnsTable();

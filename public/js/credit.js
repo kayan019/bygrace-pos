@@ -308,6 +308,7 @@ class CreditManager {
                         <td><span class="badge badge-warning">GIVEN ON CREDIT</span></td>
                         <td style="text-align: right;">${curr} ${Number(it.unitPrice || it.price || 0).toLocaleString()}</td>
                         <td style="text-align: right;"><strong>${curr} ${Number(it.total || 0).toLocaleString()}</strong></td>
+                        <td><button class="btn btn-outline btn-sm" onclick="returnsManager.startCreditReturn('${sl.id}','${it.itemId}')">↩️ Return</button></td>
                     </tr>`);
             });
         });
@@ -320,9 +321,9 @@ class CreditManager {
             </div>
             <div class="table-container" style="margin-bottom: 1rem;">
                 <table class="data-table">
-                    <thead><tr><th>Item & Code</th><th>Qty & Unit</th><th>Date</th><th>Receipt</th><th>Status</th><th style="text-align:right;">Unit Price</th><th style="text-align:right;">Total</th></tr></thead>
+                    <thead><tr><th>Item & Code</th><th>Qty & Unit</th><th>Date</th><th>Receipt</th><th>Status</th><th style="text-align:right;">Unit Price</th><th style="text-align:right;">Total</th><th>Action</th></tr></thead>
                     <tbody>
-                        ${rows.length ? rows.join('') : `<tr><td colspan="7" style="text-align:center;padding:1.25rem;color:#94a3b8;">No credit sales recorded for ${customer.name} yet. Any part of the debt entered manually (opening balance) shows only in the outstanding debt above.</td></tr>`}
+                        ${rows.length ? rows.join('') : `<tr><td colspan="8" style="text-align:center;padding:1.25rem;color:#94a3b8;">No credit sales recorded for ${customer.name} on the selected date. Any part of the debt entered manually (opening balance) shows only in the outstanding debt above.</td></tr>`}
                     </tbody>
                 </table>
             </div>`;

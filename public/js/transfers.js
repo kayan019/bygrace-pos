@@ -9,6 +9,7 @@ class TransferManager {
     constructor() {
         this.newTransferCart = [];
         this.selectedFilterStatus = 'all'; // 'all' | 'dispatched' | 'received' | 'partially_received'
+        this.transferDate = new Date().toISOString().split('T')[0];
     }
 
     init() {
@@ -74,6 +75,8 @@ class TransferManager {
 
         let transfers = window.db.getTransfers();
         const activeLocId = window.db.getActiveLocationId();
+
+        if (this.transferDate) transfers = transfers.filter(t => t.dispatchDate === this.transferDate);
 
         // Filter status
         if (this.selectedFilterStatus !== 'all') {
@@ -210,7 +213,14 @@ class TransferManager {
         // Add location button
         const addLocBtn = document.getElementById('btn-add-location');
         if (addLocBtn) {
+            addLocBtn.style.display = window.auth.isAdmin() ? '' : 'none';
             addLocBtn.addEventListener('click', () => this.showLocationModal());
+        }
+
+        const dateFilter = document.getElementById('trans-date-filter');
+        if (dateFilter) {
+            dateFilter.value = this.transferDate;
+            dateFilter.addEventListener('change', e => { this.transferDate = e.target.value; this.renderTransfersList(); });
         }
 
         const locForm = document.getElementById('location-form');
@@ -718,7 +728,7 @@ class TransferManager {
                         <span class="badge ${loc.active !== false ? 'badge-success' : 'badge-danger'}">
                             ${loc.active !== false ? 'Active' : 'Disabled'}
                         </span>
-                        ${canManage && loc.id !== 'loc-2' ? `<button class="btn btn-outline btn-sm" onclick="transferManager.renameLocation('${loc.id}')">✏️ Rename</button>` : ''}
+                        ${canManage ? `<button class="btn btn-outline btn-sm" onclick="transferManager.editLocation('${loc.id}')">✏️ Edit</button> ${loc.id !== 'loc-1' && loc.id !== 'loc-2' ? `<button class="btn btn-danger btn-sm" onclick="transferManager.deleteLocation('${loc.id}')">🗑 Delete</button>` : ''}` : ''}
                     </td>
                 </tr>
             `;
@@ -732,7 +742,25 @@ class TransferManager {
         if (!modal || !form) return;
 
         form.reset();
+        document.getElementById('loc-id').value = '';
+        document.getElementById('location-modal-title').textContent = 'Register Shop or Store';
+        document.getElementById('loc-save-button').textContent = 'Save Location';
         modal.classList.add('active');
+    }
+
+    editLocation(id) {
+        if (!window.auth.isAdmin()) { window.showToast('Only an administrator can edit shops and stores.', 'error'); return; }
+        const location = window.db.getLocationById(id);
+        if (!location) return;
+        this.showLocationModal();
+        document.getElementById('loc-id').value = location.id;
+        document.getElementById('loc-name').value = location.name || '';
+        document.getElementById('loc-code').value = location.code || '';
+        document.getElementById('loc-type').value = location.type || 'shop';
+        document.getElementById('loc-address').value = location.address || '';
+        document.getElementById('loc-phone').value = location.phone || '';
+        document.getElementById('location-modal-title').textContent = 'Edit Shop or Store';
+        document.getElementById('loc-save-button').textContent = 'Save Changes';
     }
 
     saveLocationFromForm() {
@@ -742,34 +770,39 @@ class TransferManager {
         const type = document.getElementById('loc-type').value;
         const address = document.getElementById('loc-address').value.trim();
         const phone = document.getElementById('loc-phone').value.trim();
+        const id = document.getElementById('loc-id').value;
 
         if (!name || !code) {
             window.showToast('Please provide Location Name and Code.', 'warning');
             return;
         }
 
+        const existing = id ? window.db.getLocationById(id) : null;
         const newLoc = {
-            id: 'loc-' + Date.now(),
+            ...(existing || {}),
+            id: id || 'loc-' + Date.now(),
             name: name,
             code: code,
             type: type,
             address: address,
             phone: phone,
-            active: true
+            active: existing ? existing.active !== false : true
         };
 
         window.db.saveLocation(newLoc);
-        window.showToast(`New location "${name}" registered successfully!`, 'success');
+        window.showToast(id ? `Location "${name}" updated successfully!` : `New location "${name}" registered successfully!`, 'success');
 
         this.closeLocationModal();
         this.renderLocationSelects();
         this.renderLocationsManagement();
+        if (window.stockManager) { window.stockManager.renderLocationFilter(); window.stockManager.renderInventoryTable(); }
+        if (window.posTerminal) window.posTerminal.renderCatalog();
     }
 
     renameLocation(locationId) {
         if (!window.auth.isAdmin()) { window.showToast('Only an administrator can rename shops or stores.', 'error'); return; }
         const location = window.db.getLocationById(locationId);
-        if (!location || location.id === 'loc-2') return;
+        if (!location) return;
         const name = window.prompt(`Enter a new name for ${location.name}:`, location.name);
         if (name === null) return;
         const cleaned = name.trim();
@@ -781,6 +814,21 @@ class TransferManager {
         if (window.stockManager) window.stockManager.renderInventoryTable();
         if (window.posTerminal) window.posTerminal.renderCatalog();
         window.showToast(`Location renamed to “${cleaned}”.`, 'success');
+    }
+
+    deleteLocation(id) {
+        if (!window.auth.isAdmin()) { window.showToast('Only an administrator can delete shops and stores.', 'error'); return; }
+        const location = window.db.getLocationById(id);
+        if (!location || id === 'loc-1' || id === 'loc-2') { window.showToast('Main Store and Main Shop cannot be deleted.', 'error'); return; }
+        if (!confirm(`Delete ${location.name}? Transfer all stock out first. Historical transactions will remain in reports.`)) return;
+        try {
+            window.db.deleteLocation(id);
+            this.renderLocationSelects();
+            this.renderLocationsManagement();
+            if (window.stockManager) { window.stockManager.renderLocationFilter(); window.stockManager.renderInventoryTable(); }
+            if (window.posTerminal) window.posTerminal.renderCatalog();
+            window.showToast(`${location.name} deleted.`, 'success');
+        } catch (error) { window.showToast(error.message, 'error'); }
     }
 
     closeLocationModal() {
