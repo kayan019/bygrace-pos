@@ -8,6 +8,7 @@ class CashBookManager {
     constructor() {
         this.currentFilter = 'today'; // 'today' | 'week' | 'month' | 'all'
         this.locationFilter = 'all';
+        this.specificDate = '';
         this._eventsBound = false;
     }
 
@@ -105,7 +106,9 @@ class CashBookManager {
 
         const today = new Date().toISOString().split('T')[0];
 
-        if (this.currentFilter === 'today') {
+        if (this.specificDate) {
+            entries = entries.filter(e => e.date === this.specificDate);
+        } else if (this.currentFilter === 'today') {
             entries = entries.filter(e => e.date === today);
         } else if (this.currentFilter === 'week') {
             const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString().split('T')[0];
@@ -183,8 +186,25 @@ class CashBookManager {
                 document.querySelectorAll('.cb-filter-btn').forEach(b => b.classList.remove('active'));
                 btn.classList.add('active');
                 this.currentFilter = btn.getAttribute('data-filter');
+                this.specificDate = '';
+                const dateInput = document.getElementById('cb-specific-date');
+                if (dateInput) dateInput.value = '';
                 this.renderCashBook();
             });
+        });
+
+        const specificDate = document.getElementById('cb-specific-date');
+        if (specificDate) specificDate.addEventListener('change', e => {
+            this.specificDate = e.target.value;
+            if (this.specificDate) {
+                this.currentFilter = 'specific day';
+                document.querySelectorAll('.cb-filter-btn').forEach(b => b.classList.remove('active'));
+            } else {
+                this.currentFilter = 'today';
+                const todayBtn = document.querySelector('.cb-filter-btn[data-filter="today"]');
+                if (todayBtn) todayBtn.classList.add('active');
+            }
+            this.renderCashBook();
         });
 
         const locSel = document.getElementById('cb-location-filter');

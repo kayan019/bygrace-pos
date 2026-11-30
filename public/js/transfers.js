@@ -684,6 +684,7 @@ class TransferManager {
         if (!tbody) return;
 
         const locations = window.db.getLocations();
+        const canManage = window.auth.isAdmin();
         const items = window.db.getItems();
 
         tbody.innerHTML = locations.map(loc => {
@@ -717,6 +718,7 @@ class TransferManager {
                         <span class="badge ${loc.active !== false ? 'badge-success' : 'badge-danger'}">
                             ${loc.active !== false ? 'Active' : 'Disabled'}
                         </span>
+                        ${canManage && loc.id !== 'loc-2' ? `<button class="btn btn-outline btn-sm" onclick="transferManager.renameLocation('${loc.id}')">✏️ Rename</button>` : ''}
                     </td>
                 </tr>
             `;
@@ -724,6 +726,7 @@ class TransferManager {
     }
 
     showLocationModal() {
+        if (!window.auth.isAdmin()) { window.showToast('Only an administrator can register shops or stores.', 'error'); return; }
         const modal = document.getElementById('location-modal');
         const form = document.getElementById('location-form');
         if (!modal || !form) return;
@@ -733,6 +736,7 @@ class TransferManager {
     }
 
     saveLocationFromForm() {
+        if (!window.auth.isAdmin()) { window.showToast('Only an administrator can register shops or stores.', 'error'); return; }
         const name = document.getElementById('loc-name').value.trim();
         const code = document.getElementById('loc-code').value.trim().toUpperCase();
         const type = document.getElementById('loc-type').value;
@@ -760,6 +764,23 @@ class TransferManager {
         this.closeLocationModal();
         this.renderLocationSelects();
         this.renderLocationsManagement();
+    }
+
+    renameLocation(locationId) {
+        if (!window.auth.isAdmin()) { window.showToast('Only an administrator can rename shops or stores.', 'error'); return; }
+        const location = window.db.getLocationById(locationId);
+        if (!location || location.id === 'loc-2') return;
+        const name = window.prompt(`Enter a new name for ${location.name}:`, location.name);
+        if (name === null) return;
+        const cleaned = name.trim();
+        if (!cleaned) { window.showToast('Location name cannot be empty.', 'warning'); return; }
+        location.name = cleaned;
+        window.db.saveLocation(location);
+        this.renderLocationSelects();
+        this.renderLocationsManagement();
+        if (window.stockManager) window.stockManager.renderInventoryTable();
+        if (window.posTerminal) window.posTerminal.renderCatalog();
+        window.showToast(`Location renamed to “${cleaned}”.`, 'success');
     }
 
     closeLocationModal() {

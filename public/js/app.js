@@ -33,6 +33,83 @@ window.showToast = function(message, type = 'info') {
     }, 4000);
 };
 
+class DailyOperations {
+    constructor() { this.storageKey = 'bygrace_daily_operations'; this.bound = false; }
+    today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+    state() { try { return JSON.parse(localStorage.getItem(this.storageKey) || 'null'); } catch (_) { return null; } }
+    isOpen() { const s = this.state(); return !!(s && s.date === this.today() && s.status === 'open'); }
+    init() {
+        if (!this.bound) {
+            this.bound = true;
+            const form = document.getElementById('daily-start-form');
+            if (form) form.addEventListener('submit', e => { e.preventDefault(); this.start(); });
+        }
+        this.refresh();
+        if (window.auth.getCurrentUser() && !this.isOpen()) this.showStartModal();
+        if (!this.timer) this.timer = setInterval(() => {
+            if (window.auth.getCurrentUser() && !this.isOpen()) this.showStartModal();
+            this.refresh();
+        }, 60000);
+    }
+    refresh() {
+        const label = document.getElementById('daily-status-label');
+        if (label) label.textContent = this.isOpen() ? `Daily operations started for ${this.today()}.` : 'Daily operations are not started.';
+    }
+    showStartModal() {
+        if (!window.auth.getCurrentUser()) return;
+        if (this.isOpen()) { window.showToast('Today’s operations have already started.', 'info'); return; }
+        const modal = document.getElementById('daily-start-modal');
+        const date = document.getElementById('daily-start-date');
+        const input = document.getElementById('daily-opening-cash');
+        const form = document.getElementById('daily-start-form');
+        if (!modal) return;
+        const state = this.state();
+        const closedToday = state && state.date === this.today() && state.status === 'closed';
+        if (date) date.textContent = this.today();
+        if (input) input.value = window.db.getSettings().cashBalance || 0;
+        if (form) {
+            const submit = form.querySelector('button[type="submit"]');
+            const help = form.querySelector('.modal-body p');
+            if (submit) submit.disabled = !!closedToday;
+            if (help) help.textContent = closedToday
+                ? 'Today’s books are closed. Start the next day after the calendar date changes.'
+                : `Enter the opening cash for ${this.today()}. Sales and other work stay locked until the day is started.`;
+        }
+        modal.classList.add('active');
+    }
+    start() {
+        if (!window.auth.getCurrentUser()) return;
+        const today = this.today();
+        const previous = this.state();
+        if (previous && previous.date === today) {
+            window.showToast(previous.status === 'open' ? 'Today’s operations have already started.' : 'Today’s books are closed. Start again tomorrow.', 'warning');
+            return;
+        }
+        const openingCash = Math.max(0, Number(document.getElementById('daily-opening-cash').value) || 0);
+        const user = window.auth.getCurrentUser();
+        localStorage.setItem(this.storageKey, JSON.stringify({ date: today, status: 'open', openingCash, openedAt: new Date().toISOString(), openedBy: user.name }));
+        const settings = window.db.getSettings();
+        settings.cashBalance = openingCash;
+        window.db.saveSettings(settings);
+        if (window.db.getCashBook().length === 0) {
+            window.db.addCashBookEntry({ date: today, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), type: 'inflow', category: 'Opening Balance', account: 'cash', cashAmount: openingCash, bankAmount: 0, description: 'Initial opening cash', recordedBy: user.name, locationId: window.db.getActiveLocationId() });
+        }
+        document.getElementById('daily-start-modal').classList.remove('active');
+        this.refresh();
+        window.showToast(`New day started with opening cash of KES ${openingCash.toLocaleString()}.`, 'success');
+        if (window.app) window.app.switchTab(window.app.tabFromHash() || 'pos');
+    }
+    closeDay() {
+        const state = this.state();
+        if (!state || state.date !== this.today() || state.status !== 'open') return;
+        state.status = 'closed'; state.closedAt = new Date().toISOString();
+        localStorage.setItem(this.storageKey, JSON.stringify(state));
+        this.refresh();
+        this.showStartModal();
+    }
+}
+window.dailyOperations = new DailyOperations();
+
 class App {
     constructor() {
         this.activeTab = 'pos';
@@ -49,6 +126,7 @@ class App {
 
         // Initialize modules
         window.auth.updateUI();
+        window.dailyOperations.init();
         window.posTerminal.init();
         window.transferManager.init();
         window.creditManager.init();
@@ -86,6 +164,10 @@ class App {
 
         if (!currentUser) {
             window.auth.showLoginModal();
+            return;
+        }
+        if (!window.dailyOperations.isOpen()) {
+            window.dailyOperations.showStartModal();
             return;
         }
         if (!allowed) {
@@ -160,7 +242,7 @@ class App {
         // Click outside modal card to close
         document.querySelectorAll('.modal-overlay').forEach(overlay => {
             overlay.addEventListener('click', (e) => {
-                if (e.target === overlay && !overlay.classList.contains('login-fullscreen')) {
+                if (e.target === overlay && !overlay.classList.contains('login-fullscreen') && overlay.id !== 'daily-start-modal') {
                     overlay.classList.remove('active');
                 }
             });
@@ -171,7 +253,7 @@ class App {
         window.addEventListener('keydown', (e) => {
             // ESC closes any open modal
             if (e.key === 'Escape') {
-                document.querySelectorAll('.modal-overlay.active:not(.login-fullscreen)').forEach(m => m.classList.remove('active'));
+                document.querySelectorAll('.modal-overlay.active:not(.login-fullscreen):not(#daily-start-modal)').forEach(m => m.classList.remove('active'));
             }
 
             // F7 logs out and returns to the login page

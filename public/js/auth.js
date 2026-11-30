@@ -267,7 +267,7 @@ class AuthManager {
         if (!this.getCurrentUser()) return;
 
         const settings = window.db.getSettings();
-        const mins = Math.max(1, Number(settings.inactivityMinutes) || 15);
+        const mins = 5;
         this.lastActivityAt = Date.now();
 
         this.inactivityTimer = setTimeout(() => {

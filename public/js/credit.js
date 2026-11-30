@@ -9,6 +9,7 @@
 class CreditManager {
     constructor() {
         this.selectedCustomerId = null;
+        this.creditSalesDate = '';
         this._eventsBound = false;
     }
 
@@ -293,6 +294,7 @@ class CreditManager {
     renderCreditSalesSection(customer, curr) {
         const sales = window.db.getSales()
             .filter(sl => sl.customerId === customer.id && sl.paymentMethod === 'credit' && sl.status !== 'voided')
+            .filter(sl => !this.creditSalesDate || sl.date === this.creditSalesDate)
             .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
         const rows = [];
         sales.forEach(sl => {
@@ -314,6 +316,7 @@ class CreditManager {
             <div style="margin: 1.25rem 0 0.5rem;">
                 <h4 style="font-size: 0.95rem; font-weight: 700; color: #0f172a;">Items Given on Credit (${sales.length} sale${sales.length === 1 ? '' : 's'}${sales.length ? ' · ' + curr + ' ' + total.toLocaleString() : ''})</h4>
                 <span style="font-size: 0.75rem; color: #64748b;">Every item sold to ${customer.name} on credit from the Sales screen, with its date and receipt number</span>
+                <label style="display:flex;align-items:center;gap:.4rem;margin-top:.5rem;font-size:.8rem;">Show credited sales for <input type="date" class="form-control credit-sales-date-filter" value="${this.creditSalesDate}" style="width:160px;"></label>
             </div>
             <div class="table-container" style="margin-bottom: 1rem;">
                 <table class="data-table">
@@ -328,6 +331,12 @@ class CreditManager {
     bindEvents() {
         if (this._eventsBound) return;
         this._eventsBound = true;
+
+        document.addEventListener('change', e => {
+            if (!e.target.matches('.credit-sales-date-filter')) return;
+            this.creditSalesDate = e.target.value;
+            if (this.selectedCustomerId) this.renderCustomerList();
+        });
 
         const addBtn = document.getElementById('btn-add-customer');
         if (addBtn) addBtn.addEventListener('click', () => this.showCustomerModal());

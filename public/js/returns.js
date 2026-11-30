@@ -190,6 +190,8 @@ class ReturnsManager {
         }
 
         document.getElementById('ret-customer-name').value = sale.customerName;
+        document.getElementById('ret-customer-id').value = sale.customerId || '';
+        document.getElementById('ret-location-id').value = sale.locationId || window.db.getActiveLocationId();
     }
 
     processReturnFromForm() {
@@ -211,6 +213,11 @@ class ReturnsManager {
         const unitPrice = Number(document.getElementById('ret-unit-price').value) || 0;
         const refundAmount = Number(document.getElementById('ret-total-refund').value) || (qty * unitPrice);
         const refundMethod = document.getElementById('ret-refund-method').value; // 'cash' | 'bank' | 'credit'
+        const customerId = document.getElementById('ret-customer-id').value;
+        if (refundMethod === 'credit' && !customerId) {
+            window.showToast('Look up a credit customer sale receipt before applying a return to credit.', 'warning');
+            return;
+        }
         const restockItem = document.getElementById('ret-restock-check').checked;
         const reason = document.getElementById('ret-reason').value.trim() || 'Customer return';
 
@@ -228,6 +235,8 @@ class ReturnsManager {
             refundAmount: refundAmount,
             refundMethod: refundMethod,
             customerName: customerName,
+            customerId: customerId || null,
+            locationId: document.getElementById('ret-location-id').value || window.db.getActiveLocationId(),
             restockItem: restockItem,
             reason: reason,
             date: now.toISOString().split('T')[0],

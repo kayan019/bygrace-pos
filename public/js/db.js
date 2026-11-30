@@ -1678,6 +1678,9 @@ class Database {
                 const customer = this.getCustomerById(returnEntry.customerId);
                 if (customer) {
                     customer.currentBalance = Math.max(0, (customer.currentBalance || 0) - refundAmt);
+                    if (customer.currentBalance === 0 && Array.isArray(customer.itemsWishlist)) {
+                        customer.itemsWishlist = customer.itemsWishlist.filter(item => item.status !== 'Supplied (On Credit)');
+                    }
                     this.saveCustomer(customer);
                 }
             }
@@ -1722,6 +1725,9 @@ class Database {
 
         const payAmt = Number(amount) || 0;
         customer.currentBalance = Math.max(0, (customer.currentBalance || 0) - payAmt);
+        if (customer.currentBalance === 0 && Array.isArray(customer.itemsWishlist)) {
+            customer.itemsWishlist = customer.itemsWishlist.filter(item => item.status !== 'Supplied (On Credit)');
+        }
         this.saveCustomer(customer);
 
         // Record in cash book

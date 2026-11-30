@@ -179,6 +179,7 @@ class ReconciliationManager {
 
         document.getElementById('cash-reconciliation-modal').classList.remove('active');
         this.renderReconciliationHistory();
+        if (window.dailyOperations) window.dailyOperations.closeDay();
     }
 
     // ================= Render History =================

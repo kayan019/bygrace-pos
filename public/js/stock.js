@@ -135,6 +135,11 @@ class StockManager {
 
             const locObj = this.selectedLocation !== 'all' ? window.db.getLocationById(this.selectedLocation) : null;
             const locName = this.selectedLocation === 'all' ? 'All Stores' : (locObj ? locObj.code : 'LOC');
+            const locationBreakdown = this.selectedLocation === 'all' ? window.db.getLocations().map(loc => {
+                const qty = window.db.getItemStockAt(item.id, loc.id);
+                const pack = window.db.breakdownStock(qty, item.piecesPerCtn, item.piecesPerPkt);
+                return `<div>${loc.name}: <strong>${pack.displayText}</strong> (${qty} pcs)</div>`;
+            }).join('') : '';
             const specialPcs = item.specialPricePcs || Math.round((item.wholesalePricePcs || 0) * 0.95);
 
             return `
@@ -166,6 +171,7 @@ class StockManager {
                         <div style="font-size: 0.72rem; color: #64748b;">
                             [${locName}]: <strong>${pieces} pcs</strong> ${isLow ? '<span class="badge badge-warning" style="font-size:0.6rem;">Low</span>' : ''}
                         </div>
+                        ${locationBreakdown ? `<div style="font-size:.68rem;color:#475569;margin-top:.25rem;line-height:1.35;">${locationBreakdown}</div>` : ''}
                     </td>
                     <td>
                         <div style="font-size: 0.76rem;">Ret: <strong>${curr} ${item.retailPricePcs}</strong></div>
@@ -338,7 +344,7 @@ class StockManager {
 
         const locSelect = document.getElementById('item-form-location');
         if (locSelect) {
-            const locations = window.db.getLocations();
+            const locations = window.db.getLocations().filter(l => l.active !== false);
             const activeLocId = window.db.getActiveLocationId();
             locSelect.innerHTML = locations.map(l => `
                 <option value="${l.id}" ${l.id === activeLocId ? 'selected' : ''}>${l.name} (${l.code})</option>
@@ -487,7 +493,14 @@ class StockManager {
         const modal = document.getElementById('reconcile-modal');
         if (!modal) return;
 
-        const locId = this.selectedLocation !== 'all' ? this.selectedLocation : window.db.getActiveLocationId();
+        const locSelect = document.getElementById('recon-location-select');
+        if (locSelect) {
+            const locations = window.db.getLocations().filter(l => l.active !== false);
+            const suggested = this.selectedLocation !== 'all' ? this.selectedLocation : window.db.getActiveLocationId();
+            locSelect.innerHTML = locations.map(l => `<option value="${l.id}" ${l.id === suggested ? 'selected' : ''}>${l.name}</option>`).join('');
+            locSelect.onchange = () => this.showStockReconcileModal(itemId);
+        }
+        const locId = locSelect ? locSelect.value : (this.selectedLocation !== 'all' ? this.selectedLocation : window.db.getActiveLocationId());
         const loc = window.db.getLocationById(locId);
 
         document.getElementById('recon-item-id').value = item.id;
@@ -521,7 +534,8 @@ class StockManager {
         const item = window.db.getItemById(itemId);
         if (!item) return;
 
-        const locId = this.selectedLocation !== 'all' ? this.selectedLocation : window.db.getActiveLocationId();
+        const locSelect = document.getElementById('recon-location-select');
+        const locId = locSelect ? locSelect.value : (this.selectedLocation !== 'all' ? this.selectedLocation : window.db.getActiveLocationId());
         const systemPieces = window.db.getItemStockAt(item.id, locId);
 
         const ctns = Number(document.getElementById('recon-counted-ctns').value) || 0;
@@ -554,7 +568,8 @@ class StockManager {
         const item = window.db.getItemById(itemId);
         if (!item) return;
 
-        const locId = this.selectedLocation !== 'all' ? this.selectedLocation : window.db.getActiveLocationId();
+        const locSelect = document.getElementById('recon-location-select');
+        const locId = locSelect ? locSelect.value : (this.selectedLocation !== 'all' ? this.selectedLocation : window.db.getActiveLocationId());
         const loc = window.db.getLocationById(locId);
         const systemPieces = window.db.getItemStockAt(item.id, locId);
 
@@ -651,8 +666,8 @@ class StockManager {
         const supplier = document.getElementById('restock-supplier').value.trim();
         const notes = document.getElementById('restock-notes').value.trim();
 
-        if (qty <= 0 || !notes) {
-            window.showToast('Please enter a valid quantity and mandatory restock reason/invoice note.', 'warning');
+        if (qty <= 0) {
+            window.showToast('Please enter a valid quantity received.', 'warning');
             return;
         }
 
@@ -672,7 +687,7 @@ class StockManager {
             systemStockPieces: window.db.getItemStockAt(item.id, targetLocationId) - piecesToAdd,
             countedPieces: window.db.getItemStockAt(item.id, targetLocationId),
             variancePieces: piecesToAdd,
-            reason: `Restocked ${qty} ${unit.toUpperCase()} into ${targetLoc ? targetLoc.name : 'Store'} from ${supplier || 'Shipment'} — ${notes}`,
+            reason: `Restocked ${qty} ${unit.toUpperCase()} into ${targetLoc ? targetLoc.name : 'Store'}${supplier ? ` from ${supplier}` : ''}${notes ? ` — ${notes}` : ''}`,
             auditedBy: currentUser ? currentUser.name : 'Supervisor'
         });
 
