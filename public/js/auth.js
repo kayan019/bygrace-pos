@@ -26,6 +26,7 @@ const PERMISSIONS = {
         damaged: true,
         purchasing: true,
         cashbook: true,
+        expenses: true,
         reconciliation: true,
         reports: true,
         requests: true,
@@ -47,6 +48,7 @@ const PERMISSIONS = {
         damaged: true,
         purchasing: true,
         cashbook: true,
+        expenses: true,
         reconciliation: true,
         reports: true,
         requests: true,
@@ -68,6 +70,7 @@ const PERMISSIONS = {
         damaged: true,
         purchasing: true,
         cashbook: false,
+        expenses: true,
         reconciliation: true,
         reports: true,
         requests: false,
@@ -89,6 +92,7 @@ const PERMISSIONS = {
         damaged: false,
         purchasing: false,
         cashbook: false,
+        expenses: true,
         reconciliation: false,
         reports: false,
         requests: false,
@@ -110,6 +114,7 @@ const PERMISSIONS = {
         damaged: true,
         purchasing: true,
         cashbook: false,
+        expenses: true,
         reconciliation: false,
         reports: false,
         requests: false,
@@ -131,6 +136,7 @@ const PERMISSIONS = {
         damaged: false,
         purchasing: false,
         cashbook: false,
+        expenses: true,
         reconciliation: true,
         reports: false,
         requests: false,
@@ -177,6 +183,7 @@ class AuthManager {
 
         if (user) {
             window.db.setCurrentUser(user);
+            window.db.setActiveLocationId('loc-2');
             this.currentUser = user;
             this.hideLoginModal();
             this.updateUI();
@@ -193,6 +200,7 @@ class AuthManager {
         // The staff list was just pulled from the server; use it as the session user
         const user = window.db.getUserById(r.user.id) || r.user;
         window.db.setCurrentUser(user);
+        window.db.setActiveLocationId('loc-2');
         this.currentUser = user;
         this.hideLoginModal();
         this.updateUI();
@@ -207,6 +215,7 @@ class AuthManager {
         if (user.pin !== pin.trim()) return { success: false, message: 'Incorrect PIN.' };
 
         window.db.setCurrentUser(user);
+        window.db.setActiveLocationId('loc-2');
         this.currentUser = user;
         this.hideLoginModal();
         this.updateUI();

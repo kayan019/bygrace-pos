@@ -45,6 +45,8 @@ class ReportsManager {
     }
 
     setupDatePickers() {
+        const selected = document.getElementById('report-date-picker');
+        if (selected) selected.value = this.startDate;
         const startEl = document.getElementById('report-start-date');
         const endEl = document.getElementById('report-end-date');
         if (startEl) startEl.value = this.startDate;
@@ -396,6 +398,19 @@ class ReportsManager {
                 this.renderReports();
             });
         }
+
+        const selectedDate = document.getElementById('report-date-picker');
+        if (selectedDate) selectedDate.addEventListener('change', e => {
+            if (!e.target.value) return;
+            this.periodMode = 'single';
+            this.startDate = e.target.value;
+            this.endDate = e.target.value;
+            this.renderReports();
+        });
+        const todayBtn = document.getElementById('btn-report-today');
+        if (todayBtn) todayBtn.addEventListener('click', () => this.setPeriod('today'));
+        const yesterdayBtn = document.getElementById('btn-report-yesterday');
+        if (yesterdayBtn) yesterdayBtn.addEventListener('click', () => this.setPeriod('yesterday'));
 
         const locFilter = document.getElementById('report-location-filter');
         if (locFilter) {

@@ -206,6 +206,7 @@ class App {
             stockTaking: { title: 'Stock Taking & Inventory', desc: 'Packaging carton specs, physical counts, variance audits & restock' },
             requests: { title: 'Requests & Approvals', desc: 'Review stock-count and customer-return requests' },
             cashbook: { title: 'Store Cash Book', desc: 'Cash in drawer vs Bank balance, expense logging & money flow' },
+            expenses: { title: 'Shop Expenses', desc: 'Record expenses paid from cash or bank for your working location' },
             reports: { title: 'Sales Analytics & Reports', desc: 'Daily sales of today or any suggested date with cash/bank breakdown' },
             employees: { title: 'Employee Management & Permissions', desc: 'Add staff with restricted moves (Salespersons, Supervisors, Managers)' },
             settings: { title: 'Store Settings & Backups', desc: 'Configure shop details, backup database to JSON & system restore' },
@@ -227,6 +228,7 @@ class App {
         if (tabId === 'locations') window.transferManager.init();
         if (tabId === 'stockTaking') window.stockManager.init();
         if (tabId === 'cashbook') window.cashBookManager.init();
+        if (tabId === 'expenses') window.cashBookManager.initExpensePage();
         if (tabId === 'requests') window.requestsManager.render();
         if (tabId === 'reports') window.reportsManager.init();
         if (tabId === 'credit') window.creditManager.renderCustomerList();

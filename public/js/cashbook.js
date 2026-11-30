@@ -22,6 +22,20 @@ class CashBookManager {
         this.bindEvents();
     }
 
+    initExpensePage() {
+        this.renderExpensePage();
+        this.bindEvents();
+    }
+
+    renderExpensePage() {
+        const tbody = document.getElementById('expense-page-table-body');
+        if (!tbody) return;
+        const curr = window.db.getSettings().currency || 'KES';
+        const entries = window.db.getCashBook().filter(e => e.type === 'outflow' && !['Internal Transfer', 'Customer Refund', 'Voided Sale Reversal'].includes(e.category))
+            .sort((a, b) => `${b.date} ${b.time || ''}`.localeCompare(`${a.date} ${a.time || ''}`));
+        tbody.innerHTML = entries.length ? entries.map(e => `<tr><td>${e.date} ${e.time || ''}</td><td>${window.db.getLocationName(e.locationId || 'loc-2')}</td><td><strong>${e.category}</strong><div><small>${e.description || ''}</small></div></td><td>${(e.account || 'cash').toUpperCase()}</td><td>${curr} ${((Number(e.cashAmount) || 0) + (Number(e.bankAmount) || 0)).toLocaleString()}</td><td>${e.recordedBy || ''}</td></tr>`).join('') : '<tr><td colspan="6" style="text-align:center;padding:1.5rem;color:#94a3b8;">No expenses recorded yet.</td></tr>';
+    }
+
     checkAccess() {
         const hasAccess = window.auth.can('cashbook');
         const content = document.getElementById('cashbook-content');
@@ -219,6 +233,8 @@ class CashBookManager {
         if (addExpBtn) {
             addExpBtn.addEventListener('click', () => this.showExpenseModal());
         }
+        const expensePageAddBtn = document.getElementById('btn-expense-page-add');
+        if (expensePageAddBtn) expensePageAddBtn.addEventListener('click', () => this.showExpenseModal());
 
         const expForm = document.getElementById('expense-form');
         if (expForm) {
@@ -271,6 +287,10 @@ class CashBookManager {
             window.showToast('Please provide an expense amount and description.', 'warning');
             return;
         }
+        if (category === 'Other Expense' && description.trim().length < 3) {
+            window.showToast('Explain the other expense in the description.', 'warning');
+            return;
+        }
 
         const currentUser = window.auth.getCurrentUser();
         const now = new Date();
@@ -292,6 +312,7 @@ class CashBookManager {
 
         this.closeExpenseModal();
         this.renderCashBook();
+        this.renderExpensePage();
     }
 
     closeExpenseModal() {
