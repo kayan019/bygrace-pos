@@ -498,12 +498,20 @@ class EmployeeManager {
             document.getElementById('emp-name').value = employee.name;
             document.getElementById('emp-username').value = employee.username;
             document.getElementById('emp-phone').value = employee.phone || '';
-            document.getElementById('emp-role').value = employee.role;
+            const adminOpt = document.getElementById('emp-role-admin');
+            const roleSel = document.getElementById('emp-role');
+            const isAdminAcct = employee.role === 'admin';
+            if (adminOpt) { adminOpt.hidden = !isAdminAcct; adminOpt.disabled = !isAdminAcct; }
+            roleSel.value = employee.role;
+            roleSel.disabled = isAdminAcct;   // the Administrator's role cannot be changed
             document.getElementById('emp-pin').value = '';
             document.getElementById('emp-pin').placeholder = 'Leave blank to keep the current PIN';
             document.getElementById('emp-pin').required = false;
             document.getElementById('emp-active').checked = employee.active !== false;
         } else {
+            const adminOpt2 = document.getElementById('emp-role-admin');
+            if (adminOpt2) { adminOpt2.hidden = true; adminOpt2.disabled = true; }
+            document.getElementById('emp-role').disabled = false;
             title.textContent = 'Add New Employee with Restricted Moves';
             document.getElementById('emp-id').value = '';
             document.getElementById('emp-pin').placeholder = 'Password / PIN';

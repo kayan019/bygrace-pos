@@ -69,7 +69,7 @@
                 <div class="current-user-card">
                     <div class="user-avatar" id="sidebar-user-avatar">GW</div>
                     <div class="user-details">
-                        <div class="user-name" id="sidebar-user-name">Grace Wambui</div>
+                        <div class="user-name" id="sidebar-user-name">Willy Njogu</div>
                         <span class="user-role role-badge-manager" id="sidebar-user-role">Manager</span>
                     </div>
                     <button class="btn-switch-user" id="btn-switch-user" title="Switch User / Login">
@@ -1030,6 +1030,7 @@
                         <div class="form-group">
                             <label class="form-label">System Role & Moves</label>
                             <select id="emp-role" class="form-control" onchange="employeeManager.updateRoleExplanation()">
+                                <option value="admin" id="emp-role-admin" hidden disabled>Administrator (Master Access)</option>
                                 <option value="salesperson">Sales Person (Restricted: NO Stock Taking)</option>
                                 <option value="supervisor">Supervisor (Sales, Returns, Stock Taking)</option>
                                 <option value="cashier">Cashier (Sales, Payments, Daily Cash)</option>

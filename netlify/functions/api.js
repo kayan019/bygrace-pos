@@ -23,7 +23,7 @@ const ADMIN_ONLY_KEYS = new Set(['bygrace_settings']);
 // First-run staff list (same accounts/PINs the app already used). Set ADMIN_INITIAL_PIN to
 // choose a different starting PIN for the administrator.
 const SEED_USERS = [
-  { id: 'usr-1', name: 'Grace Wambui (Administrator)', username: 'admin', pin: process.env.ADMIN_INITIAL_PIN || '1234', role: 'admin', phone: '0712345678' },
+  { id: 'usr-1', name: 'Willy Njogu (Administrator)', username: 'admin', pin: process.env.ADMIN_INITIAL_PIN || '1234', role: 'admin', phone: '0712345678' },
   { id: 'usr-6', name: 'Sarah Njeri (Manager)', username: 'sarah', pin: '6789', role: 'manager', phone: '0711223344' },
   { id: 'usr-2', name: 'David Mwangi', username: 'david', pin: '2345', role: 'supervisor', phone: '0722114455' },
   { id: 'usr-3', name: 'John Otieno', username: 'john', pin: '3456', role: 'salesperson', phone: '0733998877' },

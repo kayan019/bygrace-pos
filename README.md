@@ -116,7 +116,7 @@ A comprehensive, production-ready Point of Sale (POS) and inventory management w
 
 | Role | Name | Username | PIN | System Permissions |
 | :--- | :--- | :--- | :--- | :--- |
-| **Manager** | Grace Wambui (Owner) | `admin` | `1234` | Full Master Access (POS, Stock, Cashbook, Staff, Reports, Settings) |
+| **Manager** | Willy Njogu (Owner) | `admin` | `1234` | Full Master Access (POS, Stock, Cashbook, Staff, Reports, Settings) |
 | **Supervisor** | David Mwangi | `david` | `2345` | Sales POS, Returns, Stock Taking, Daily Reports |
 | **Salesperson 1** | John Otieno | `john` | `3456` | Sales POS & Receipts Only (**NO Stock Taking**, NO Cashbook) |
 | **Salesperson 2** | Mary Achieng | `mary` | `4567` | Sales POS & Receipts Only (**NO Stock Taking**, NO Cashbook) |

@@ -177,7 +177,7 @@ const DEFAULT_LOCATIONS = [
 const DEFAULT_USERS = [
     {
         id: 'usr-1',
-        name: 'Grace Wambui (Administrator)',
+        name: 'Willy Njogu (Administrator)',
         username: 'admin',
         pin: '1234',
         role: 'admin', // admin | manager | supervisor | salesperson | storekeeper | cashier
