@@ -9,6 +9,7 @@
 class POSTerminal {
     constructor() {
         this.cart = [];
+        this.resumedPendingOrderId = null;
         this.selectedCategory = 'all';
         this.pricingTier = 'retail'; // 'retail' | 'wholesale' | 'special'
         this.selectedCustomerId = null;
@@ -279,11 +280,13 @@ class POSTerminal {
 
     removeFromCart(index) {
         this.cart.splice(index, 1);
+        if (!this.cart.length) this.resumedPendingOrderId = null;
         this.renderCart();
     }
 
     resetSaleScreen() {
         this.cart = [];
+        this.resumedPendingOrderId = null;
         this.selectedCustomerId = null;
         this.pricingTier = 'retail';
 
@@ -310,6 +313,88 @@ class POSTerminal {
         if (confirm('Are you sure you want to clear the current sales cart?')) {
             this.resetSaleScreen();
         }
+    }
+
+    savePendingOrder() {
+        if (!this.cart.length) { window.showToast('Add items to the cart before saving a pending order.', 'warning'); return; }
+        const totals = this.calculateTotals();
+        const customer = this.selectedCustomerId ? window.db.getCustomerById(this.selectedCustomerId) : null;
+        const user = window.auth.getCurrentUser();
+        const order = window.db.savePendingOrder({
+            id: this.resumedPendingOrderId || undefined,
+            locationId: window.db.getActiveLocationId(),
+            locationName: window.db.getLocationName(window.db.getActiveLocationId()),
+            customerId: this.selectedCustomerId,
+            customerName: customer ? customer.name : 'Walk-in Customer',
+            pricingTier: this.pricingTier,
+            items: this.cart.map(item => ({ ...item })),
+            subtotal: totals.subtotal,
+            discountType: totals.discountType,
+            discountInputValue: totals.discountInputValue,
+            discount: totals.discount,
+            grandTotal: totals.grandTotal,
+            createdById: user ? user.id : null,
+            createdByName: user ? user.name : 'Staff'
+        });
+        this.resumedPendingOrderId = null;
+        this.resetSaleScreen();
+        this.renderPendingOrderCount();
+        window.showToast(`Order ${order.id} saved as pending. Stock was not reserved.`, 'success');
+    }
+
+    renderPendingOrderCount() {
+        const el = document.getElementById('pos-pending-count');
+        if (el) el.textContent = window.db.getPendingOrders().length;
+    }
+
+    showPendingOrders() {
+        const body = document.getElementById('pending-orders-body');
+        if (!body) return;
+        const orders = window.db.getPendingOrders();
+        if (!orders.length) {
+            body.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:2rem;">No pending orders. Save the current cart to serve the next customer.</td></tr>';
+        } else {
+            body.innerHTML = orders.map(order => `<tr>
+                <td><strong>${order.id}</strong><div><small>${new Date(order.createdAt).toLocaleString()} · ${order.createdByName || 'Staff'}</small></div></td>
+                <td>${order.customerName || 'Walk-in Customer'}</td><td>${order.locationName || window.db.getLocationName(order.locationId)}</td>
+                <td>${(order.items || []).length} line(s)</td><td>KES ${(Number(order.grandTotal) || 0).toLocaleString()}</td>
+                <td><button class="btn btn-primary btn-sm" onclick="posTerminal.resumePendingOrder('${order.id}')">Resume</button> <button class="btn btn-outline btn-sm" onclick="posTerminal.deletePendingOrder('${order.id}')">Delete</button></td>
+            </tr>`).join('');
+        }
+        document.getElementById('pending-orders-modal').classList.add('active');
+    }
+
+    resumePendingOrder(id) {
+        if (this.cart.length && !confirm('Replace the current cart with this pending order? Save the current cart first if you need it.')) return;
+        const order = window.db.getPendingOrders().find(row => row.id === id);
+        if (!order) return;
+        if (window.db.getLocationById(order.locationId)) {
+            window.db.setActiveLocationId(order.locationId);
+            if (window.transferManager) window.transferManager.renderLocationSelects();
+        }
+        this.cart = (order.items || []).map(item => ({ ...item }));
+        this.resumedPendingOrderId = order.id;
+        this.selectedCustomerId = order.customerId || null;
+        this.pricingTier = order.pricingTier || 'retail';
+        const discountInput = document.getElementById('pos-discount-input');
+        const discountType = document.getElementById('pos-discount-type');
+        if (discountInput) discountInput.value = order.discountInputValue || 0;
+        if (discountType) discountType.value = order.discountType || 'fixed';
+        document.querySelectorAll('.pricing-tier-btn').forEach(btn => btn.classList.toggle('active', btn.getAttribute('data-tier') === this.pricingTier));
+        this.renderCustomerDropdown();
+        this.renderCatalog();
+        this.renderCart();
+        document.getElementById('pending-orders-modal').classList.remove('active');
+        this.renderPendingOrderCount();
+        window.showToast(`Resumed pending order ${id}. Review the cart and complete checkout when ready.`, 'success');
+    }
+
+    deletePendingOrder(id) {
+        if (!confirm(`Delete pending order ${id}?`)) return;
+        window.db.removePendingOrder(id);
+        if (this.resumedPendingOrderId === id) this.resumedPendingOrderId = null;
+        this.showPendingOrders();
+        this.renderPendingOrderCount();
     }
 
     setPricingTier(tier) {
@@ -359,6 +444,7 @@ class POSTerminal {
         const countBadge = document.getElementById('cart-count-badge');
         const settings = window.db.getSettings();
         const curr = settings.currency || 'KES';
+        this.renderPendingOrderCount();
 
         if (countBadge) countBadge.textContent = this.cart.length;
         if (!listContainer) return;
@@ -745,6 +831,20 @@ class POSTerminal {
     processSale() {
         if (this.isProcessingSale || this.cart.length === 0) return;
 
+        const stockNeeds = {};
+        this.cart.forEach(line => {
+            const item = window.db.getItemById(line.itemId);
+            if (item) stockNeeds[line.itemId] = (stockNeeds[line.itemId] || 0) + window.db.unitToPieces(item, line.unit, line.qty);
+        });
+        for (const [itemId, needed] of Object.entries(stockNeeds)) {
+            const item = window.db.getItemById(itemId);
+            const available = window.db.getItemStockAt(itemId, window.db.getActiveLocationId());
+            if (needed > available) {
+                window.showToast(`Not enough stock to complete this sale. ${item ? item.name : 'Item'}: ${available} pcs available, ${needed} pcs requested.`, 'error');
+                return;
+            }
+        }
+
         const { subtotal, discount, discountType, discountInputValue, grandTotal } = this.calculateTotals();
         const method = this.currentPaymentMethod || 'cash';
         const customerName = document.getElementById('pay-customer-name').value.trim() || 'Cash Customer';
@@ -804,10 +904,7 @@ class POSTerminal {
             const now = new Date();
             const dateStr = now.toISOString().split('T')[0];
             const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-            const deviceId = window.db.getDeviceId();
-            const isOffline = window.db.isOfflineMode() || (typeof navigator !== 'undefined' && navigator.onLine === false);
-            const rand = Math.random().toString(36).substring(2, 5).toUpperCase();
-            const txId = (isOffline ? `OFF-${deviceId}-` : 'REC-') + now.toISOString().replace(/\D/g, '').slice(0, 14) + '-' + rand;
+            const txId = window.db.generateReceiptNumber(method === 'credit' ? 'CDT' : 'SLR');
 
             // Net cash retained by shop after change
             const netCashReceived = method === 'cash'
@@ -842,6 +939,10 @@ class POSTerminal {
             };
 
             const savedSale = window.db.addSale(saleRecord);
+            if (this.resumedPendingOrderId) {
+                window.db.removePendingOrder(this.resumedPendingOrderId);
+                this.resumedPendingOrderId = null;
+            }
 
             this.closePaymentModal();
             // Immediately reset cart and selection so next sale cannot duplicate this sale

@@ -15,10 +15,11 @@ class ReturnsManager {
         if (!tbody) return;
 
         const returns = window.db.getReturns();
+        const requests = window.db.getApprovalRequests().filter(r => (r.type === 'customer_return' || r.type === 'saved_item_return') && r.status !== 'pending');
         const settings = window.db.getSettings();
         const curr = settings.currency || 'KES';
 
-        if (returns.length === 0) {
+        if (returns.length === 0 && requests.length === 0) {
             tbody.innerHTML = `
                 <tr>
                     <td colspan="7" style="text-align: center; padding: 2.5rem; color: #94a3b8;">
@@ -31,40 +32,52 @@ class ReturnsManager {
             return;
         }
 
-        tbody.innerHTML = returns.map(ret => {
+        const requestReturnIds = new Set(requests.map(r => r.returnId).filter(Boolean));
+        const rows = requests.map(r => {
+            const ret = r.returnEntry || r;
+            const approvedReturn = r.returnId ? returns.find(x => x.id === r.returnId) : null;
+            const status = r.status === 'approved' ? '✅ Approved' : r.status === 'declined' ? '❌ Declined' : '⏳ Pending Approval';
             return `
                 <tr>
                     <td>
-                        <span style="font-family: monospace; font-weight: 700; color: #2563eb;">#${ret.id}</span>
-                        <div style="font-size: 0.72rem; color: #64748b;">${ret.date} ${ret.time}</div>
+                        <span style="font-family: monospace; font-weight: 700; color: #2563eb;">${approvedReturn ? '#' + approvedReturn.id : r.id}</span>
+                        <div style="font-size: 0.72rem; color: #64748b;">${ret.date || r.createdAt?.slice(0,10)} ${ret.time || ''}</div>
                     </td>
                     <td>
                         <div style="font-weight: 700;">${ret.itemName}</div>
-                        <div style="font-size: 0.75rem; color: #64748b;">Code: <code>${ret.itemCode}</code> | Ref Receipt: #${ret.receiptId || 'Direct'}</div>
+                        <div style="font-size: 0.75rem; color: #64748b;">Code: <code>${ret.itemCode}</code> | Ref Receipt: #${ret.receiptId || 'Saved Item'}</div>
                     </td>
                     <td>
-                        <strong>${ret.qty} ${ret.unit.toUpperCase()}</strong>
+                        <strong>${ret.qty} ${(ret.unit || 'pcs').toUpperCase()}</strong>
                         <div style="font-size: 0.72rem; color: ${ret.restockItem ? '#059669' : '#dc2626'}">
-                            ${ret.restockItem ? '✅ Restocked' : '⚠️ Defective/Scrapped'}
+                            ${r.type === 'saved_item_return' ? 'Saved item cancellation' : (ret.restockItem ? '✅ Restocked' : '⚠️ Defective/Scrapped')}
                         </div>
                     </td>
                     <td>
-                        <span class="badge ${ret.refundMethod === 'cash' ? 'badge-success' : (ret.refundMethod === 'bank' ? 'badge-info' : 'badge-warning')}">
-                            ${ret.refundMethod.toUpperCase()}
+                        <span class="badge ${status.includes('Approved') ? 'badge-success' : (status.includes('Declined') ? 'badge-danger' : 'badge-warning')}">
+                            ${status}
                         </span>
+                        <div style="font-size:.7rem;color:#64748b;">${ret.refundMethod ? ret.refundMethod.toUpperCase() : 'Saved item'}</div>
+                        <div style="font-size:.7rem;color:#64748b;">${r.reviewedBy ? `by ${r.reviewedBy}` : `by ${r.createdByName}`}</div>
                     </td>
                     <td>
-                        <strong style="color: #dc2626;">-${curr} ${Number(ret.refundAmount).toLocaleString()}</strong>
+                        <strong style="color: #dc2626;">${r.status === 'declined' ? 'Not refunded' : (r.status === 'pending' ? 'Proposed ' : (ret.refundMethod === 'credit' ? 'Debt credit ' : '-'))}${r.status === 'declined' ? '' : `${curr} ${Number(ret.refundAmount || 0).toLocaleString()}`}</strong>
                     </td>
                     <td>
-                        <span style="font-size: 0.78rem; color: #475569;">${ret.reason}</span>
+                        <span style="font-size: 0.78rem; color: #475569;">${r.reason || ret.reason || '—'}</span>
                     </td>
                     <td>
-                        <button class="btn btn-outline btn-sm" onclick="returnsManager.printReturnSlip('${ret.id}')">🖨️ Slip</button>
+                        ${approvedReturn ? `<button class="btn btn-outline btn-sm" onclick="returnsManager.printReturnSlip('${approvedReturn.id}')">🖨️ Slip</button>` : '—'}
                     </td>
                 </tr>
             `;
-        }).join('');
+        });
+        returns.filter(ret => !ret.approvalRequestId && !requestReturnIds.has(ret.id)).forEach(ret => rows.push(`
+            <tr><td><strong>#${ret.id}</strong><div><small>${ret.date} ${ret.time}</small></div></td>
+            <td><strong>${ret.itemName}</strong><div><small>${ret.itemCode} · Receipt #${ret.receiptId || 'Direct'}</small></div></td>
+            <td>${ret.qty} ${(ret.unit || 'pcs').toUpperCase()}<div><small>${ret.restockItem ? 'Restocked' : 'Defective/Scrapped'}</small></div></td>
+            <td><span class="badge badge-success">✅ Approved</span></td><td>-${curr} ${Number(ret.refundAmount || 0).toLocaleString()}</td><td>${ret.reason || '—'}</td><td><button class="btn btn-outline btn-sm" onclick="returnsManager.printReturnSlip('${ret.id}')">🖨️ Slip</button></td></tr>`));
+        tbody.innerHTML = rows.join('');
     }
 
     bindEvents() {
@@ -208,6 +221,8 @@ class ReturnsManager {
         const itemSelect = document.getElementById('ret-item-select');
         const saleItem = (sale.items || []).find(item => item.itemId === itemId);
         if (!saleItem || !itemSelect) { window.showToast('The selected item was not found on this credit receipt.', 'error'); return; }
+        const saleCustomer = window.db.getCustomerById(sale.customerId);
+        const matchedSavedItem = saleCustomer && (saleCustomer.itemsWishlist || []).find(saved => saved.itemId === itemId && saved.status === 'Supplied (On Credit)');
         itemSelect.value = itemId;
         document.getElementById('ret-unit').value = saleItem.unit || 'pcs';
         document.getElementById('ret-qty').value = Math.max(1, Math.min(Number(returnQty) || 1, Number(saleItem.qty) || 1));
@@ -215,7 +230,7 @@ class ReturnsManager {
         document.getElementById('ret-total-refund').value = (Number(saleItem.unitPrice || saleItem.price) || 0) * Number(document.getElementById('ret-qty').value);
         const method = document.getElementById('ret-refund-method');
         if (method) method.value = 'credit';
-        document.getElementById('ret-saved-item-id').value = savedItemId || '';
+        document.getElementById('ret-saved-item-id').value = savedItemId || (matchedSavedItem && matchedSavedItem.id) || '';
         document.getElementById('ret-reason').value = reason || '';
     }
 
@@ -290,6 +305,9 @@ class ReturnsManager {
         const loc = window.db.getLocationById(returnEntry.locationId);
         const request = window.db.createApprovalRequest({
             type: 'customer_return',
+            customerId: returnEntry.customerId,
+            customerName: returnEntry.customerName,
+            savedItemId: returnEntry.savedItemId,
             itemId: returnEntry.itemId,
             itemCode: returnEntry.itemCode,
             itemName: returnEntry.itemName,

@@ -158,7 +158,7 @@ class App {
 
     switchTab(tabId) {
         // Enforce role-based permission
-        const ADMIN_ONLY = ['employees', 'settings'];
+        const ADMIN_ONLY = ['employees', 'settings', 'locations'];
         let allowed = window.auth.can(tabId);
         if (ADMIN_ONLY.includes(tabId)) allowed = allowed && window.auth.isAdmin();
         const currentUser = window.auth.getCurrentUser();
@@ -208,7 +208,8 @@ class App {
             cashbook: { title: 'Store Cash Book', desc: 'Cash in drawer vs Bank balance, expense logging & money flow' },
             reports: { title: 'Sales Analytics & Reports', desc: 'Daily sales of today or any suggested date with cash/bank breakdown' },
             employees: { title: 'Employee Management & Permissions', desc: 'Add staff with restricted moves (Salespersons, Supervisors, Managers)' },
-            settings: { title: 'Store Settings & Backups', desc: 'Configure shop details, backup database to JSON & system restore' }
+            settings: { title: 'Store Settings & Backups', desc: 'Configure shop details, backup database to JSON & system restore' },
+            locations: { title: 'Shops & Stores', desc: 'Register and manage business locations' }
         };
 
         const headerInfo = titles[tabId] || { title: 'Bygrace POS', desc: '' };
@@ -223,6 +224,7 @@ class App {
 
         // Trigger module specific refresh
         if (tabId === 'transfers') window.transferManager.init();
+        if (tabId === 'locations') window.transferManager.init();
         if (tabId === 'stockTaking') window.stockManager.init();
         if (tabId === 'cashbook') window.cashBookManager.init();
         if (tabId === 'requests') window.requestsManager.render();

@@ -64,7 +64,7 @@ class CreditManager {
                 </td>
                 <td><strong>${r.item.qty} ${(r.item.unit || 'pcs').toUpperCase()}</strong></td>
                 <td><code>${r.addedDate}</code></td>
-                <td>${this.renderSavedItemStatusBadge(r.status)}</td>
+                <td>${this.renderSavedItemStatusBadge(r.status)}${this.renderReturnRequestBadge(r.customer.id, r.item.id)}</td>
                 <td><strong>${curr} ${(Number(r.item.total) || 0).toLocaleString()}</strong></td>
                 <td>
                     <div style="display:flex;gap:0.3rem;">
@@ -83,6 +83,16 @@ class CreditManager {
         if (s === 'Reserved') return `<span class="badge badge-warning">${s}</span>`;
         if (s === 'Cancelled') return `<span class="badge badge-danger">${s}</span>`;
         return `<span class="badge badge-neutral">${s}</span>`;
+    }
+
+    renderReturnRequestBadge(customerId, savedItemId) {
+        const request = window.db.getApprovalRequests()
+            .filter(r => r.customerId === customerId && (r.savedItemId === savedItemId || r.returnEntry?.savedItemId === savedItemId))
+            .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))[0];
+        if (!request) return '';
+        const labels = { pending: ['Return Pending', 'badge-warning'], approved: ['Return Approved', 'badge-success'], declined: ['Return Declined', 'badge-danger'] };
+        const [label, badge] = labels[request.status] || ['Return Pending', 'badge-warning'];
+        return `<div style="margin-top:3px;"><span class="badge ${badge}">${label}</span></div>`;
     }
 
     renderCustomerList() {
@@ -258,7 +268,7 @@ class CreditManager {
                                     </td>
                                     <td><strong>${it.qty} ${(it.unit || 'pcs').toUpperCase()}</strong></td>
                                     <td><code>${it.addedDate || '-'}</code></td>
-                                    <td>${this.renderSavedItemStatusBadge(it.status || 'Pending')}</td>
+                                    <td>${this.renderSavedItemStatusBadge(it.status || 'Pending')}${this.renderReturnRequestBadge(customer.id, it.id)}</td>
                                     <td style="text-align: right;">${curr} ${Number(it.price).toLocaleString()}</td>
                                     <td style="text-align: right;"><strong>${curr} ${Number(it.total).toLocaleString()}</strong></td>
                                     <td style="text-align: center;">
@@ -324,16 +334,27 @@ class CreditManager {
         const rows = [];
         sales.forEach(sl => {
             (sl.items || []).forEach(it => {
+                const item = window.db.getItemById(it.itemId);
+                const relatedRequests = window.db.getApprovalRequests()
+                    .filter(r => r.type === 'customer_return' && r.receiptId === sl.id && r.itemId === it.itemId)
+                    .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+                const pendingRequest = relatedRequests.find(r => r.status === 'pending');
+                const latestRequest = relatedRequests[0];
+                const soldPieces = item ? window.db.unitToPieces(item, it.unit, it.qty) : Number(it.qty || 0);
+                const returnedPieces = item ? window.db.getReturns().filter(r => r.receiptId === sl.id && r.itemId === it.itemId).reduce((sum, r) => sum + window.db.unitToPieces(item, r.unit, r.qty), 0) : 0;
+                const returnStatus = pendingRequest ? 'RETURN PENDING' : (latestRequest?.status === 'approved' ? 'RETURN APPROVED' : (latestRequest?.status === 'declined' ? 'RETURN DECLINED' : 'GIVEN ON CREDIT'));
+                const returnBadge = returnStatus === 'RETURN APPROVED' ? 'badge-success' : (returnStatus === 'RETURN DECLINED' ? 'badge-danger' : (returnStatus === 'RETURN PENDING' ? 'badge-warning' : 'badge-neutral'));
+                const action = pendingRequest ? '<span class="badge badge-warning">Awaiting Review</span>' : (returnedPieces >= soldPieces ? '—' : `<button class="btn btn-outline btn-sm" onclick="returnsManager.startCreditReturn('${sl.id}','${it.itemId}')">↩️ Return</button>`);
                 rows.push(`
                     <tr>
                         <td><strong>${it.name}</strong><div style="font-size:0.72rem;color:#64748b;"><code>${it.code || it.itemCode || ''}</code></div></td>
                         <td><strong>${it.qty} ${(it.unit || 'pcs').toUpperCase()}</strong></td>
                         <td><code>${sl.date || '-'}</code></td>
                         <td><code>${sl.id}</code></td>
-                        <td><span class="badge badge-warning">GIVEN ON CREDIT</span></td>
+                        <td><span class="badge ${returnBadge}" ${returnStatus === 'RETURN APPROVED' ? 'style="text-decoration:line-through;opacity:.8;"' : ''}>${returnStatus}</span></td>
                         <td style="text-align: right;">${curr} ${Number(it.unitPrice || it.price || 0).toLocaleString()}</td>
                         <td style="text-align: right;"><strong>${curr} ${Number(it.total || 0).toLocaleString()}</strong></td>
-                        <td><button class="btn btn-outline btn-sm" onclick="returnsManager.startCreditReturn('${sl.id}','${it.itemId}')">↩️ Return</button></td>
+                        <td>${action}</td>
                     </tr>`);
             });
         });
@@ -721,6 +742,12 @@ class CreditManager {
         const overallTotal = (customer.currentBalance || 0) + itemsTotal;
 
         const currentUser = window.auth.getCurrentUser();
+        const latestCreditSale = window.db.getSales().filter(s => s.customerId === customerId && s.paymentMethod === 'credit').sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))[0];
+        if (!latestCreditSale && !customer.creditReceiptNo) {
+            customer.creditReceiptNo = window.db.generateReceiptNumber('CDT');
+            window.db.saveCustomer(customer);
+        }
+        const creditReceiptNo = latestCreditSale ? latestCreditSale.id : customer.creditReceiptNo;
         const dateStr = new Date().toLocaleDateString();
         const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
@@ -737,7 +764,7 @@ class CreditManager {
 
                 <div class="receipt-meta">
                     <div class="receipt-meta-row">
-                        <span>Invoice No: <strong>#CR-${customer.id.slice(-4)}-${Date.now().toString().slice(-4)}</strong></span>
+                        <span>Invoice No: <strong>#${creditReceiptNo}</strong></span>
                         <span>Date: ${dateStr} ${timeStr}</span>
                     </div>
                     <div class="receipt-meta-row">
@@ -863,7 +890,7 @@ class CreditManager {
         const now = new Date();
 
         const saleRecord = {
-            id: 'CR-SALE-' + now.toISOString().replace(/\D/g, '').slice(0, 14),
+            id: window.db.generateReceiptNumber('CDT'),
             date: now.toISOString().split('T')[0],
             time: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
             timestamp: now.getTime(),
@@ -951,11 +978,11 @@ class CreditManager {
             this.renderCustomerList();
 
             if (window.cashBookManager) window.cashBookManager.renderCashBook();
-            this.printPaymentReceipt(customerId, amount, method, ref, notes);
+            this.printPaymentReceipt(customerId, amount, method, ref, notes, success);
         }
     }
 
-    printPaymentReceipt(customerId, amount, method, ref, notes) {
+    printPaymentReceipt(customerId, amount, method, ref, notes, receiptNo) {
         const customer = window.db.getCustomerById(customerId);
         if (!customer) return;
 
@@ -978,7 +1005,7 @@ class CreditManager {
 
                 <div class="receipt-meta">
                     <div class="receipt-meta-row">
-                        <span>Receipt No: <strong>#PAY-${Date.now().toString().slice(-6)}</strong></span>
+                        <span>Receipt No: <strong>#${receiptNo || window.db.generateReceiptNumber('CDP')}</strong></span>
                         <span>Date: ${dateStr} ${timeStr}</span>
                     </div>
                     <div class="receipt-meta-row">

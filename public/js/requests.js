@@ -32,12 +32,25 @@ class RequestsManager {
 
     review(id, decision) {
         if (!this.canReview()) { window.showToast('Only a manager or administrator can review requests.', 'error'); return; }
-        const question = decision === 'approved' ? 'Optional approval note:' : 'Reason for declining this request (required):';
-        const notes = window.prompt(question, '');
-        if (notes === null) return;
-        if (decision === 'declined' && !notes.trim()) { window.showToast('Enter a reason before declining.', 'warning'); return; }
+        this.pendingReview = { id, decision };
+        const title = document.getElementById('request-confirm-title');
+        const message = document.getElementById('request-confirm-message');
+        const note = document.getElementById('request-review-note');
+        if (title) title.textContent = decision === 'approved' ? 'Approve this request?' : 'Decline this request?';
+        if (message) message.textContent = decision === 'approved' ? 'Are you sure you want to approve this request? The stock, return and balance records will be updated.' : 'Are you sure you want to decline this request? Enter a reason below.';
+        if (note) note.value = '';
+        document.getElementById('request-confirm-modal').classList.add('active');
+    }
+
+    confirmReview() {
+        if (!this.pendingReview || !this.canReview()) return;
+        const { id, decision } = this.pendingReview;
+        const notes = document.getElementById('request-review-note').value.trim();
+        if (decision === 'declined' && !notes) { window.showToast('Enter a reason before declining.', 'warning'); return; }
         try {
             window.db.resolveApprovalRequest(id, decision, notes);
+            document.getElementById('request-confirm-modal').classList.remove('active');
+            this.pendingReview = null;
             window.showToast(`Request ${decision}.`, 'success');
             this.render();
             if (window.stockManager) { window.stockManager.renderInventoryTable(); window.stockManager.renderAuditsTable(); }
@@ -50,6 +63,11 @@ class RequestsManager {
     bindEvents() {
         if (this.bound) return;
         this.bound = true;
+        document.getElementById('request-confirm-yes').addEventListener('click', () => this.confirmReview());
+        document.getElementById('request-confirm-no').addEventListener('click', () => {
+            document.getElementById('request-confirm-modal').classList.remove('active');
+            this.pendingReview = null;
+        });
     }
 }
 window.requestsManager = new RequestsManager();

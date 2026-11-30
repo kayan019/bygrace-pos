@@ -59,6 +59,10 @@
                 </a>
 
                 <div class="nav-section-title" id="nav-admin-section-title">Administration</div>
+                <a class="nav-item" data-tab="locations">
+                    <span class="nav-icon">🏢</span>
+                    <span>Shops & Stores</span>
+                </a>
                 <a class="nav-item" data-tab="employees">
                     <span class="nav-icon">👔</span>
                     <span>Employees & Moves</span>
@@ -142,6 +146,11 @@
                                     <span class="badge badge-info" id="cart-count-badge">0</span>
                                 </div>
                                 <button class="btn btn-outline btn-sm" onclick="posTerminal.clearCart()">Clear</button>
+                                <div style="display:flex;gap:.35rem;">
+                                    <button class="btn btn-outline btn-sm" onclick="posTerminal.savePendingOrder()">⏸ Save Pending</button>
+                                    <button class="btn btn-outline btn-sm" onclick="posTerminal.showPendingOrders()">📋 Pending (<span id="pos-pending-count">0</span>)</button>
+                                    <button class="btn btn-outline btn-sm" onclick="posTerminal.clearCart()">Clear</button>
+                                </div>
                             </div>
 
                             <div class="cart-controls-strip">
@@ -214,7 +223,7 @@
                                         <th>Return ID / Date</th>
                                         <th>Item & Code</th>
                                         <th>Quantity & Unit</th>
-                                        <th>Refund Channel</th>
+                                        <th>Status / Channel</th>
                                         <th>Refund Amount</th>
                                         <th>Reason</th>
                                         <th>Action</th>
@@ -297,9 +306,6 @@
                             </p>
                         </div>
                         <div style="display: flex; gap: 0.5rem;">
-                            <button class="btn btn-outline" id="btn-add-location">
-                                🏢 Register Shop / Store
-                            </button>
                             <button class="btn btn-primary" id="btn-create-transfer">
                                 🚚 Create Stock Transfer
                             </button>
@@ -363,30 +369,6 @@
                         </div>
                     </div>
 
-                    <!-- Registered Shops & Stores (Locations Overview) -->
-                    <div class="card">
-                        <div class="card-header">
-                            <h4 class="card-title">🏢 Registered ByGrace Shops & Central Stores</h4>
-                            <small style="color: #64748b;">All employees have access across all locations; stock is tracked separately</small>
-                        </div>
-                        <div class="table-container">
-                            <table class="data-table">
-                                <thead>
-                                    <tr>
-                                        <th>Location Code</th>
-                                        <th>Shop / Store Name & Address</th>
-                                        <th>Type</th>
-                                        <th>Phone</th>
-                                        <th>Stock on Hand & Valuation</th>
-                                        <th>Status</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="locations-table-body">
-                                    <!-- Populated dynamically -->
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
                 </section>
 
                 <!-- TAB 4: STOCK TAKING -->
@@ -668,6 +650,10 @@
                                 </div>
                             </div>
                             <div class="metric-card">
+                                <div class="metric-icon red">↩️</div>
+                                <div class="metric-content"><span>Approved Returns</span><h3 id="rep-total-returns">KES 0</h3></div>
+                            </div>
+                            <div class="metric-card">
                                 <div class="metric-icon purple">✨</div>
                                 <div class="metric-content">
                                     <span>Estimated Profit</span>
@@ -714,7 +700,19 @@
                                 </div>
                             </div>
                         </div>
+                        <div class="card" style="margin-top:1rem;">
+                            <div class="card-header"><h4 class="card-title">↩️ Approved Returns for Selected Date</h4></div>
+                            <div class="table-container"><table class="data-table"><thead><tr><th>Return No / Date</th><th>Original Receipt</th><th>Customer</th><th>Item & Quantity</th><th>Refund Channel</th><th>Refund Amount</th></tr></thead><tbody id="reports-returns-body"></tbody></table></div>
+                        </div>
                     </div>
+                </section>
+
+                <section class="tab-content" id="tab-locations">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+                        <div><h3 style="font-size:1.2rem;font-weight:700;">🏢 Registered ByGrace Shops & Central Stores</h3><p style="font-size:.82rem;color:#64748b;">Manage location names, addresses, types, phone numbers and inventory valuations.</p></div>
+                        <button class="btn btn-primary" id="btn-add-location">➕ Register New Shop / Store</button>
+                    </div>
+                    <div class="card"><div class="table-container"><table class="data-table"><thead><tr><th>Location Code</th><th>Shop / Store Name & Address</th><th>Type</th><th>Phone</th><th>Stock on Hand & Valuation</th><th>Status / Actions</th></tr></thead><tbody id="locations-table-body"></tbody></table></div></div>
                 </section>
 
                 <!-- TAB 7: EMPLOYEES & RESTRICTED MOVES -->
@@ -838,6 +836,15 @@
          ======================================================== -->
 
     <!-- CHECKOUT & PAYMENT MODAL -->
+    <div class="modal-overlay" id="pending-orders-modal">
+        <div class="modal-card" style="max-width:900px;">
+            <div class="modal-header"><h3 class="modal-title">Pending Orders</h3><button class="modal-close">&times;</button></div>
+            <div class="modal-body"><p style="font-size:.82rem;color:#64748b;margin-bottom:.75rem;">Resume an order later to complete checkout. Saving a pending order does not reserve stock.</p>
+                <div class="table-container"><table class="data-table"><thead><tr><th>Order / Saved</th><th>Customer</th><th>Location</th><th>Items</th><th>Estimated Total</th><th>Action</th></tr></thead><tbody id="pending-orders-body"></tbody></table></div>
+            </div>
+        </div>
+    </div>
+
     <div class="modal-overlay" id="payment-modal">
         <div class="modal-card">
             <div class="modal-header">
@@ -1799,6 +1806,17 @@
                 </div>
                 <div class="modal-footer"><button type="submit" class="btn btn-primary">Start New Day</button></div>
             </form>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="request-confirm-modal">
+        <div class="modal-card" style="max-width:450px;">
+            <div class="modal-header"><h3 class="modal-title" id="request-confirm-title">Confirm Request Decision</h3></div>
+            <div class="modal-body">
+                <p id="request-confirm-message" style="margin-bottom:1rem;color:#475569;"></p>
+                <div class="form-group"><label class="form-label">Review note (required when declining)</label><textarea id="request-review-note" class="form-control" rows="3" placeholder="Reason for declining, or optional approval note"></textarea></div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-outline" id="request-confirm-no">No</button><button type="button" class="btn btn-primary" id="request-confirm-yes">Yes, confirm</button></div>
         </div>
     </div>
 

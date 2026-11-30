@@ -140,6 +140,7 @@ class ReportsManager {
         setEl('rep-cash-sales', `${curr} ${totalCash.toLocaleString()}`);
         setEl('rep-bank-sales', `${curr} ${totalBank.toLocaleString()}`);
         setEl('rep-credit-sales', `${curr} ${totalCredit.toLocaleString()}`);
+        setEl('rep-total-returns', `${curr} ${profitData.totalReturns.toLocaleString()}`);
         setEl('rep-total-cogs', `${curr} ${profitData.totalCOGS.toLocaleString()}`);
         setEl('rep-profit-estimate', `${curr} ${profitData.grossProfit.toLocaleString()} (${profitData.grossMarginPercent}%)`);
         setEl('rep-total-expenses', `${curr} ${profitData.totalExpenses.toLocaleString()}`);
@@ -150,7 +151,28 @@ class ReportsManager {
         if (netProfitEl) netProfitEl.style.color = profitData.netProfit >= 0 ? '#059669' : '#dc2626';
 
         this.renderSalesTable(sales);
+        this.renderReturnsTable();
         this.renderProfitBreakdownTables(profitData);
+    }
+
+    renderReturnsTable() {
+        const tbody = document.getElementById('reports-returns-body');
+        if (!tbody) return;
+        let returns = window.db.getReturns();
+        if (this.startDate) returns = returns.filter(r => r.date >= this.startDate);
+        if (this.endDate) returns = returns.filter(r => r.date <= this.endDate);
+        if (this.filterLocation !== 'all') returns = returns.filter(r => r.locationId === this.filterLocation);
+        const curr = window.db.getSettings().currency || 'KES';
+        if (!returns.length) {
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:1.5rem;color:#94a3b8;">No approved returns for the selected date and location.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = returns.map(r => `<tr>
+            <td><strong>${r.id}</strong><div><small>${r.date} ${r.time || ''}</small></div></td>
+            <td>${r.receiptId || 'Direct return'}</td><td>${r.customerName || 'Customer'}</td>
+            <td>${r.itemName} (${r.itemCode})<div><small>${r.qty} ${(r.unit || 'pcs').toUpperCase()}</small></div></td>
+            <td>${(r.refundMethod || 'cash').toUpperCase()}</td><td>${curr} ${(Number(r.refundAmount) || 0).toLocaleString()}</td>
+        </tr>`).join('');
     }
 
     renderSalesTable(sales) {

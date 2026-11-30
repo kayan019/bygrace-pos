@@ -50,7 +50,7 @@ const PERMISSIONS = {
         reconciliation: true,
         reports: true,
         requests: true,
-        locations: true,
+        locations: false,
         employees: false, // STRICTLY Administrator only
         settings: false,  // STRICTLY Administrator only
         canEditPrices: true,
@@ -307,7 +307,7 @@ class AuthManager {
             const lockBadge = nav.querySelector('.badge-lock');
             const isAllowed = this.can(tabName);
 
-            if (tabName === 'employees' || tabName === 'settings') {
+            if (tabName === 'employees' || tabName === 'settings' || tabName === 'locations') {
                 nav.style.display = adminOnly ? 'flex' : 'none';
             } else if (tabName === 'requests') {
                 nav.style.display = this.can('requests') ? 'flex' : 'none';

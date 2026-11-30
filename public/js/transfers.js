@@ -695,6 +695,8 @@ class TransferManager {
 
         const locations = window.db.getLocations();
         const canManage = window.auth.isAdmin();
+        const addLocationButton = document.getElementById('btn-add-location');
+        if (addLocationButton) addLocationButton.style.display = canManage ? '' : 'none';
         const items = window.db.getItems();
 
         tbody.innerHTML = locations.map(loc => {

@@ -24,6 +24,7 @@ const STORAGE_KEYS = {
     DELIVERY_NOTES: 'bygrace_delivery_notes',
     SYNC_QUEUE: 'bygrace_sync_queue',
     SYNC_AUDIT_LOG: 'bygrace_sync_audit_log',
+    PENDING_ORDERS: 'bygrace_pending_orders',
     OFFLINE_MODE: 'bygrace_offline_mode',
     OFFLINE_DEVICE_ID: 'bygrace_device_id',
     SMS_LOG: 'bygrace_sms_log',
@@ -952,6 +953,9 @@ class Database {
         if (!localStorage.getItem(STORAGE_KEYS.APPROVAL_REQUESTS)) {
             localStorage.setItem(STORAGE_KEYS.APPROVAL_REQUESTS, JSON.stringify([]));
         }
+        if (!localStorage.getItem(STORAGE_KEYS.PENDING_ORDERS)) {
+            localStorage.setItem(STORAGE_KEYS.PENDING_ORDERS, JSON.stringify([]));
+        }
         if (!localStorage.getItem(STORAGE_KEYS.PROFORMAS)) {
             localStorage.setItem(STORAGE_KEYS.PROFORMAS, JSON.stringify([]));
         }
@@ -1341,16 +1345,7 @@ class Database {
     }
 
     getNextTransferNumber() {
-        const transfers = this.getTransfers();
-        let maxNum = 125;
-        transfers.forEach(t => {
-            if (t.transferNo && t.transferNo.startsWith('TR-')) {
-                const n = parseInt(t.transferNo.replace('TR-', ''), 10);
-                if (!isNaN(n) && n > maxNum) maxNum = n;
-            }
-        });
-        const next = maxNum + 1;
-        return 'TR-' + next.toString().padStart(6, '0');
+        return this.generateReceiptNumber('SKT');
     }
 
     // Step 1 & 2: Create and Dispatch stock transfer (NO approval needed!)
@@ -1473,6 +1468,20 @@ class Database {
         return this.get(STORAGE_KEYS.SALES);
     }
 
+    generateReceiptNumber(prefix) {
+        const all = [
+            ...this.getSales().map(row => row.id),
+            ...this.getReturns().map(row => row.id),
+            ...this.getTransfers().map(row => row.id || row.transferNo),
+            ...this.getCashBook().map(row => row.receiptNo),
+            ...this.getPendingOrders().map(row => row.id)
+        ];
+        let receipt;
+        do { receipt = `${prefix}-${Date.now() * 1000 + Math.floor(Math.random() * 1000)}`; }
+        while (all.includes(receipt));
+        return receipt;
+    }
+
     addSale(sale) {
         const sales = this.getSales();
         const isOffline = this.isOfflineMode() || (typeof navigator !== 'undefined' && navigator.onLine === false);
@@ -1480,9 +1489,7 @@ class Database {
 
         // Assign unique transaction ID (prevents duplicate offline sync)
         if (!sale.id) {
-            const stamp = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
-            const rand = Math.random().toString(36).substring(2, 5).toUpperCase();
-            sale.id = isOffline ? `OFF-${deviceId}-${stamp}-${rand}` : `REC-${stamp}`;
+            sale.id = this.generateReceiptNumber(sale.paymentMethod === 'credit' ? 'CDT' : 'SLR');
         }
 
         // Prevent duplicate sale ID submission
@@ -1669,7 +1676,7 @@ class Database {
 
     addReturn(returnEntry) {
         const returns = this.getReturns();
-        returnEntry.id = 'RET-' + new Date().toISOString().replace(/\D/g, '').slice(0, 14);
+        returnEntry.id = this.generateReceiptNumber('GDR');
         returnEntry.timestamp = Date.now();
         returnEntry.locationId = returnEntry.locationId || this.getActiveLocationId();
         returnEntry.locationName = this.getLocationName(returnEntry.locationId);
@@ -1769,7 +1776,9 @@ class Database {
                     auditedBy: request.createdByName, approvedBy: this.getCurrentUser().name
                 });
             } else if (request.type === 'customer_return') {
-                this.addReturn(request.returnEntry);
+                request.returnEntry.approvalRequestId = request.id;
+                const approvedReturn = this.addReturn(request.returnEntry);
+                request.returnId = approvedReturn.id;
             } else if (request.type === 'saved_item_return') {
                 const customer = this.getCustomerById(request.customerId);
                 if (customer && Array.isArray(customer.itemsWishlist)) {
@@ -1830,6 +1839,7 @@ class Database {
         // Record in cash book
         const today = new Date().toISOString().split('T')[0];
         const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const receiptNo = this.generateReceiptNumber('CDP');
         this.addCashBookEntry({
             locationId: this.getActiveLocationId(),
             date: today,
@@ -1839,11 +1849,28 @@ class Database {
             account: paymentMethod,
             cashAmount: paymentMethod === 'cash' ? payAmt : 0,
             bankAmount: paymentMethod === 'bank' ? payAmt : 0,
+            receiptNo,
             description: `Debt payment by ${customer.name}${reference ? ' (Ref: ' + reference + ')' : ''}${note ? ' - ' + note : ''}`,
             recordedBy: cashierName || 'Cashier'
         });
 
-        return true;
+        return receiptNo;
+    }
+
+    getPendingOrders() { return this.get(STORAGE_KEYS.PENDING_ORDERS); }
+    savePendingOrder(order) {
+        const orders = this.getPendingOrders();
+        order.id = order.id || this.generateReceiptNumber('ORD');
+        order.status = 'pending';
+        order.createdAt = order.createdAt || new Date().toISOString();
+        const index = orders.findIndex(row => row.id === order.id);
+        if (index >= 0) orders[index] = order;
+        else orders.unshift(order);
+        this.set(STORAGE_KEYS.PENDING_ORDERS, orders);
+        return order;
+    }
+    removePendingOrder(id) {
+        return this.set(STORAGE_KEYS.PENDING_ORDERS, this.getPendingOrders().filter(order => order.id !== id));
     }
 
     // ================= Cash Book =================
@@ -2496,6 +2523,7 @@ class Database {
             damagedStock: this.getDamagedStock(),
             reconciliations: this.getReconciliations(),
             approvalRequests: this.getApprovalRequests(),
+            pendingOrders: this.getPendingOrders(),
             proformas: this.getProformas(),
             deliveryNotes: this.getDeliveryNotes(),
             syncAuditLog: this.getSyncAuditLog(),
@@ -2524,6 +2552,7 @@ class Database {
             if (data.damagedStock) this.set(STORAGE_KEYS.DAMAGED_STOCK, data.damagedStock);
             if (data.reconciliations) this.set(STORAGE_KEYS.RECONCILIATIONS, data.reconciliations);
             if (data.approvalRequests) this.set(STORAGE_KEYS.APPROVAL_REQUESTS, data.approvalRequests);
+            if (data.pendingOrders) this.set(STORAGE_KEYS.PENDING_ORDERS, data.pendingOrders);
             if (data.proformas) this.set(STORAGE_KEYS.PROFORMAS, data.proformas);
             if (data.deliveryNotes) this.set(STORAGE_KEYS.DELIVERY_NOTES, data.deliveryNotes);
             if (data.syncAuditLog) this.set(STORAGE_KEYS.SYNC_AUDIT_LOG, data.syncAuditLog);
